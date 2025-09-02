@@ -1,0 +1,2344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spanish Learning Chatbot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        
+        .chat-bubble-user {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .chat-bubble-bot {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+        
+        .typing-indicator {
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .chat-container {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="max-w-4xl mx-auto p-4">
+        <!-- Header -->
+        <div class="bg-white rounded-t-2xl shadow-lg p-6 border-b border-gray-100">
+            <div class="flex items-center space-x-4">
+                <div class="w-12 h-12 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center">
+                    <span class="text-white text-xl font-bold">🤖</span>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800">Spanish Learning Assistant</h1>
+                    <p class="text-gray-600">Type any Spanish word to learn about it and its English connections!</p>
+                    <p class="text-sm text-purple-600 font-medium mt-1">📚 Database: <span id="wordCount">0</span> detailed words + pattern analysis for any word</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Container -->
+        <div class="bg-white shadow-lg h-96 overflow-y-auto p-6" id="chatContainer">
+            <div class="space-y-4" id="chatMessages">
+                <!-- Welcome Message -->
+                <div class="flex items-start space-x-3">
+                    <div class="w-8 h-8 bg-gradient-to-r from-pink-400 to-red-400 rounded-full flex items-center justify-center flex-shrink-0">
+                        <span class="text-white text-sm">🤖</span>
+                    </div>
+                    <div class="chat-bubble-bot text-white p-4 rounded-2xl rounded-tl-md max-w-md">
+                        <p class="font-medium">¡Hola! Welcome to your Spanish learning assistant!</p>
+                        <p class="mt-2 text-sm opacity-90">Type any Spanish word and I'll tell you about its meaning, pronunciation, etymology, and how it connects to English. Try words like "casa", "amigo", or "biblioteca"!</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="bg-white rounded-b-2xl shadow-lg p-6">
+            <div class="flex space-x-4">
+                <input 
+                    type="text" 
+                    id="userInput" 
+                    placeholder="Type a Spanish word here..." 
+                    class="flex-1 px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                    onkeypress="handleKeyPress(event)"
+                >
+                <button 
+                    onclick="sendMessage()" 
+                    class="bg-gradient-to-r from-purple-500 to-pink-500 text-white px-6 py-3 rounded-xl hover:from-purple-600 hover:to-pink-600 transition-all duration-200 font-medium shadow-lg hover:shadow-xl transform hover:scale-105"
+                >
+                    Send
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Spanish word database with detailed information
+        const spanishDatabase = {
+            "casa": {
+                meaning: "House, home",
+                pronunciation: "KAH-sah",
+                etymology: "From Latin 'casa' meaning cottage or hut",
+                englishConnection: "Related to English words like 'casino' (little house) and appears in place names like Casablanca (white house)",
+                examples: ["Mi casa es tu casa (My house is your house)", "Casa blanca (White house)"],
+                wordType: "Feminine noun",
+                quizOptions: ["House, home", "Car", "School", "Store"],
+                correctAnswer: 0
+            },
+            "amigo": {
+                meaning: "Friend (male)",
+                pronunciation: "ah-MEE-goh",
+                etymology: "From Latin 'amicus' meaning friend",
+                englishConnection: "Related to English 'amicable' (friendly) and 'amity' (friendship). Also borrowed directly into English slang.",
+                examples: ["Mi mejor amigo (My best friend)", "Amigos para siempre (Friends forever)"],
+                wordType: "Masculine noun",
+                quizOptions: ["Friend (male)", "Enemy", "Brother", "Teacher"],
+                correctAnswer: 0
+            },
+            "biblioteca": {
+                meaning: "Library",
+                pronunciation: "bee-blee-oh-TEH-kah",
+                etymology: "From Greek 'biblion' (book) + 'theke' (repository)",
+                englishConnection: "Shares the same Greek roots as English 'bibliography' and 'bibliophile'. Much more elegant than the Germanic 'library'!",
+                examples: ["Voy a la biblioteca (I'm going to the library)", "Biblioteca nacional (National library)"],
+                wordType: "Feminine noun",
+                quizOptions: ["Library", "Bookstore", "School", "Museum"],
+                correctAnswer: 0
+            },
+            "agua": {
+                meaning: "Water",
+                pronunciation: "AH-gwah",
+                etymology: "From Latin 'aqua'",
+                englishConnection: "Related to English 'aquatic', 'aquarium', 'aqueduct'. Notice how Spanish kept the original Latin while English borrowed it for scientific terms.",
+                examples: ["Agua fría (Cold water)", "Agua mineral (Mineral water)"],
+                wordType: "Feminine noun (uses 'el' in singular: el agua)",
+                quizOptions: ["Water", "Fire", "Air", "Earth"],
+                correctAnswer: 0
+            },
+            "tiempo": {
+                meaning: "Time, weather",
+                pronunciation: "tee-EHM-poh",
+                etymology: "From Latin 'tempus'",
+                englishConnection: "Related to English 'temporal', 'temporary', 'tempo'. Spanish uses one word for both time and weather!",
+                examples: ["¿Qué tiempo hace? (What's the weather like?)", "No tengo tiempo (I don't have time)"],
+                wordType: "Masculine noun",
+                quizOptions: ["Time, weather", "Money", "Food", "Music"],
+                correctAnswer: 0
+            },
+            "escuela": {
+                meaning: "School",
+                pronunciation: "ehs-KWEH-lah",
+                etymology: "From Latin 'schola', from Greek 'skhole' meaning leisure",
+                englishConnection: "Related to English 'school', 'scholar', 'scholastic'. Interestingly, the original Greek meant 'leisure time for learning'!",
+                examples: ["Voy a la escuela (I go to school)", "Escuela primaria (Elementary school)"],
+                wordType: "Feminine noun",
+                quizOptions: ["School", "Hospital", "Restaurant", "Park"],
+                correctAnswer: 0
+            },
+            "trabajo": {
+                meaning: "Work, job",
+                pronunciation: "trah-BAH-hoh",
+                etymology: "From Latin 'tripalium' (a torture device), later meaning toil",
+                englishConnection: "No direct English cognate, but related to 'travail' (hard work). Shows how Spanish evolved differently from English for this concept.",
+                examples: ["Mi trabajo es interesante (My job is interesting)", "Trabajo duro (Hard work)"],
+                wordType: "Masculine noun",
+                quizOptions: ["Work, job", "Play", "Sleep", "Food"],
+                correctAnswer: 0
+            },
+            "familia": {
+                meaning: "Family",
+                pronunciation: "fah-MEE-lee-ah",
+                etymology: "From Latin 'familia'",
+                englishConnection: "Almost identical to English 'family'! Both languages kept very close to the Latin original.",
+                examples: ["Mi familia es grande (My family is big)", "Familia real (Royal family)"],
+                wordType: "Feminine noun",
+                quizOptions: ["Family", "Friends", "Neighbors", "Strangers"],
+                correctAnswer: 0
+            }
+        };
+
+        // Extended vocabulary database with classroom and travel vocabulary
+        const extendedVocabulary = {
+            // Classroom Commands and Vocabulary
+            "abran sus": {
+                meaning: "Open your (plural/formal)",
+                pronunciation: "AH-brahn soos",
+                etymology: "Abran from Latin 'aperire' (to open); Sus from Latin 'suus' (their/your formal)",
+                englishConnection: "Abran relates to 'aperture' (opening). Sus connects to possessive pronouns - literally 'open your (books/notebooks)'.",
+                examples: ["Abran sus libros (Open your books)", "Abran sus cuadernos (Open your notebooks)", "Abran sus mochilas (Open your backpacks)"],
+                wordType: "Command phrase (imperative + possessive)",
+                quizOptions: ["Open your (plural/formal)", "Close your", "Read your", "Write in your"],
+                correctAnswer: 0
+            },
+            "lean en voz alta": {
+                meaning: "Read aloud",
+                pronunciation: "LEH-ahn en bohs AHL-tah",
+                etymology: "Lean from Latin 'legere' (to read); Voz from Latin 'vox' (voice); Alta from Latin 'altus' (high)",
+                englishConnection: "Lean relates to 'legible' (readable). Voz connects to 'voice' and 'vocal'. Alta relates to 'altitude' - literally 'read in high voice'.",
+                examples: ["Lean en voz alta el párrafo (Read the paragraph aloud)", "Vamos a leer en voz alta (We're going to read aloud)", "Por favor, lean en voz alta (Please read aloud)"],
+                wordType: "Command phrase (imperative + adverbial phrase)",
+                quizOptions: ["Read aloud", "Write quietly", "Listen carefully", "Speak softly"],
+                correctAnswer: 0
+            },
+            "escriban": {
+                meaning: "Write (plural command)",
+                pronunciation: "ehs-KREE-bahn",
+                etymology: "From Latin 'scribere' meaning to write",
+                englishConnection: "Related to English 'scribe', 'script', 'inscribe', and 'describe'. All from Latin meaning to write or mark.",
+                examples: ["Escriban sus nombres (Write your names)", "Escriban la fecha (Write the date)", "Escriban en sus cuadernos (Write in your notebooks)"],
+                wordType: "Verb (imperative plural)",
+                quizOptions: ["Write (plural command)", "Read", "Listen", "Speak"],
+                correctAnswer: 0
+            },
+            "cierren sus": {
+                meaning: "Close your (plural/formal)",
+                pronunciation: "see-EH-rrehn soos",
+                etymology: "Cierren from Latin 'serrare' (to lock/close); Sus from Latin 'suus' (their/your formal)",
+                englishConnection: "Cierren relates to 'serrated' (locked together like teeth). Sus connects to possessive pronouns - literally 'close your (books/notebooks)'.",
+                examples: ["Cierren sus libros (Close your books)", "Cierren sus cuadernos (Close your notebooks)", "Cierren sus mochilas (Close your backpacks)"],
+                wordType: "Command phrase (imperative + possessive)",
+                quizOptions: ["Close your (plural/formal)", "Open your", "Read your", "Take out your"],
+                correctAnswer: 0
+            },
+            "vayan a la página": {
+                meaning: "Go to the page",
+                pronunciation: "BAH-yahn ah lah PAH-hee-nah",
+                etymology: "Vayan from Latin 'vadere' (to go); Página from Latin 'pagina' (page)",
+                englishConnection: "Vayan relates to 'invade' (go into). Página is almost identical to English 'page' - both from Latin meaning leaf of a book.",
+                examples: ["Vayan a la página diez (Go to page ten)", "Vayan a la página siguiente (Go to the next page)", "Por favor, vayan a la página cinco (Please go to page five)"],
+                wordType: "Command phrase (imperative + prepositional phrase)",
+                quizOptions: ["Go to the page", "Read the page", "Write on the page", "Turn the page"],
+                correctAnswer: 0
+            },
+            "levanten la mano": {
+                meaning: "Raise your hand (plural command)",
+                pronunciation: "leh-BAHN-tehn lah MAH-noh",
+                etymology: "Levanten from Latin 'levare' (to lift); Mano from Latin 'manus' (hand)",
+                englishConnection: "Levanten relates to 'levitate' and 'elevator' (lifting up). Mano connects to 'manual' and 'manipulate' - all about hands.",
+                examples: ["Levanten la mano si saben la respuesta (Raise your hand if you know the answer)", "Levanten la mano para participar (Raise your hand to participate)", "Por favor, levanten la mano (Please raise your hand)"],
+                wordType: "Command phrase (imperative + direct object)",
+                quizOptions: ["Raise your hand (plural command)", "Put down your hand", "Wave your hand", "Clap your hands"],
+                correctAnswer: 0
+            },
+            "levantas tu mano": {
+                meaning: "You raise your hand",
+                pronunciation: "leh-BAHN-tahs too MAH-noh",
+                etymology: "Levantas from Latin 'levare' (to lift); Tu from Latin 'tu' (you); Mano from Latin 'manus' (hand)",
+                englishConnection: "Levantas relates to 'levitate'. Tu is similar to French 'tu' (you). Mano connects to 'manual' - literally 'you lift your hand'.",
+                examples: ["Tú levantas tu mano cuando tienes una pregunta (You raise your hand when you have a question)", "Siempre levantas tu mano (You always raise your hand)", "¿Por qué levantas tu mano? (Why do you raise your hand?)"],
+                wordType: "Statement (subject + verb + object)",
+                quizOptions: ["You raise your hand", "You lower your hand", "You wave your hand", "You point your finger"],
+                correctAnswer: 0
+            },
+            "vamos a leer": {
+                meaning: "We're going to read / Let's read",
+                pronunciation: "BAH-mohs ah leh-EHR",
+                etymology: "Vamos from Latin 'vadere' (to go); Leer from Latin 'legere' (to read)",
+                englishConnection: "Vamos relates to 'invade' (go into). Leer connects to 'legible' and 'lecture' - literally 'we go to read'.",
+                examples: ["Vamos a leer el capítulo uno (We're going to read chapter one)", "Vamos a leer juntos (Let's read together)", "Ahora vamos a leer (Now we're going to read)"],
+                wordType: "Future expression (we + going + infinitive)",
+                quizOptions: ["We're going to read / Let's read", "We're going to write", "We're going to listen", "We're going to speak"],
+                correctAnswer: 0
+            },
+            "vamos a escribir": {
+                meaning: "We're going to write / Let's write",
+                pronunciation: "BAH-mohs ah ehs-kree-BEER",
+                etymology: "Vamos from Latin 'vadere' (to go); Escribir from Latin 'scribere' (to write)",
+                englishConnection: "Vamos relates to 'invade'. Escribir connects to 'scribe', 'script', and 'inscribe' - literally 'we go to write'.",
+                examples: ["Vamos a escribir una carta (We're going to write a letter)", "Vamos a escribir en el pizarrón (Let's write on the board)", "Ahora vamos a escribir (Now we're going to write)"],
+                wordType: "Future expression (we + going + infinitive)",
+                quizOptions: ["We're going to write / Let's write", "We're going to read", "We're going to listen", "We're going to draw"],
+                correctAnswer: 0
+            },
+            "vamos a escuchar": {
+                meaning: "We're going to listen / Let's listen",
+                pronunciation: "BAH-mohs ah ehs-koo-CHAHR",
+                etymology: "Vamos from Latin 'vadere' (to go); Escuchar from Latin 'auscultare' (to listen carefully)",
+                englishConnection: "Vamos relates to 'invade'. Escuchar connects to 'auscultation' (medical listening with stethoscope) - literally 'we go to listen'.",
+                examples: ["Vamos a escuchar música (We're going to listen to music)", "Vamos a escuchar al profesor (Let's listen to the teacher)", "Ahora vamos a escuchar (Now we're going to listen)"],
+                wordType: "Future expression (we + going + infinitive)",
+                quizOptions: ["We're going to listen / Let's listen", "We're going to speak", "We're going to read", "We're going to write"],
+                correctAnswer: 0
+            },
+            "van a": {
+                meaning: "You all are going to / They are going to",
+                pronunciation: "bahn ah",
+                etymology: "Van from Latin 'vadere' (to go); A is the preposition 'to'",
+                englishConnection: "Van relates to 'invade' and 'advance' (going forward). This is the 'going to' future tense for 'you all' or 'they'.",
+                examples: ["Van a estudiar mañana (You all are going to study tomorrow)", "Van a la escuela (They are going to school)", "¿Van a venir? (Are you all going to come?)"],
+                wordType: "Future auxiliary (they/you all + going to)",
+                quizOptions: ["You all are going to / They are going to", "We are going to", "I am going to", "You are going to"],
+                correctAnswer: 0
+            },
+            "cierra tu": {
+                meaning: "Close your (singular informal)",
+                pronunciation: "see-EH-rrah too",
+                etymology: "Cierra from Latin 'serrare' (to lock/close); Tu from Latin 'tu' (you)",
+                englishConnection: "Cierra relates to 'serrated' (locked together). Tu is similar to French 'tu' - literally 'close your (book/notebook)'.",
+                examples: ["Cierra tu libro (Close your book)", "Cierra tu cuaderno (Close your notebook)", "Cierra tu mochila (Close your backpack)"],
+                wordType: "Command phrase (imperative + possessive)",
+                quizOptions: ["Close your (singular informal)", "Open your", "Read your", "Take your"],
+                correctAnswer: 0
+            },
+            "abre tu": {
+                meaning: "Open your (singular informal)",
+                pronunciation: "AH-breh too",
+                etymology: "Abre from Latin 'aperire' (to open); Tu from Latin 'tu' (you)",
+                englishConnection: "Abre relates to 'aperture' (opening). Tu is similar to French 'tu' - literally 'open your (book/notebook)'.",
+                examples: ["Abre tu libro (Open your book)", "Abre tu cuaderno (Open your notebook)", "Abre tu mochila (Open your backpack)"],
+                wordType: "Command phrase (imperative + possessive)",
+                quizOptions: ["Open your (singular informal)", "Close your", "Read your", "Write in your"],
+                correctAnswer: 0
+            },
+            "vas a": {
+                meaning: "You are going to (singular informal)",
+                pronunciation: "bahs ah",
+                etymology: "Vas from Latin 'vadere' (to go); A is the preposition 'to'",
+                englishConnection: "Vas relates to 'invade' and 'advance'. This is the 'going to' future tense for informal 'you' (tú).",
+                examples: ["Vas a estudiar esta noche (You are going to study tonight)", "¿Vas a venir? (Are you going to come?)", "Vas a la biblioteca (You are going to the library)"],
+                wordType: "Future auxiliary (you + going to)",
+                quizOptions: ["You are going to (singular informal)", "You all are going to", "We are going to", "I am going to"],
+                correctAnswer: 0
+            },
+            "libro de trabajo": {
+                meaning: "Workbook",
+                pronunciation: "LEE-broh deh trah-BAH-hoh",
+                etymology: "Libro from Latin 'liber' (book); Trabajo from Latin 'tripalium' (work tool)",
+                englishConnection: "Libro relates to 'library' and 'libretto'. Trabajo connects to 'travail' (hard work) - literally 'book of work'.",
+                examples: ["Abran su libro de trabajo (Open your workbook)", "Página diez del libro de trabajo (Page ten of the workbook)", "Necesito mi libro de trabajo (I need my workbook)"],
+                wordType: "Noun phrase (noun + preposition + noun)",
+                quizOptions: ["Workbook", "Textbook", "Notebook", "Dictionary"],
+                correctAnswer: 0
+            },
+            "tu / tus": {
+                meaning: "Your (informal singular / plural)",
+                pronunciation: "too / toos",
+                etymology: "From Latin 'tuus' meaning your (belonging to you)",
+                englishConnection: "Related to French 'tu/tes' and other Romance language 'you' forms. Tu = your (one thing), Tus = your (multiple things).",
+                examples: ["Tu libro (Your book)", "Tus libros (Your books)", "Tu casa y tus amigos (Your house and your friends)"],
+                wordType: "Possessive adjectives (informal)",
+                quizOptions: ["Your (informal singular / plural)", "My", "His/Her", "Our"],
+                correctAnswer: 0
+            },
+            "su / sus": {
+                meaning: "Your (formal) / His / Her / Their",
+                pronunciation: "soo / soos",
+                etymology: "From Latin 'suus' meaning his/her own, their own",
+                englishConnection: "No direct English cognate, but appears in words like 'suicide' (self-killing). Su = your/his/her (one thing), Sus = your/his/her/their (multiple things).",
+                examples: ["Su libro (Your/His/Her book)", "Sus libros (Your/His/Her/Their books)", "Su casa y sus amigos (Your/His/Her house and friends)"],
+                wordType: "Possessive adjectives (formal/third person)",
+                quizOptions: ["Your (formal) / His / Her / Their", "My", "Your (informal)", "Our"],
+                correctAnswer: 0
+            },
+            "empezar": {
+                meaning: "To begin, to start",
+                pronunciation: "ehm-peh-SAHR",
+                etymology: "From Latin 'initiare' through Vulgar Latin, meaning to begin",
+                englishConnection: "No direct English cognate, but the concept is universal. English uses Germanic 'begin/start' while Spanish uses this Latin-derived term.",
+                examples: ["Vamos a empezar la clase (We're going to start class)", "¿Cuándo van a empezar? (When are you going to begin?)", "Empezar es lo más difícil (Starting is the hardest part)"],
+                wordType: "Verb (infinitive)",
+                quizOptions: ["To begin, to start", "To finish", "To continue", "To stop"],
+                correctAnswer: 0
+            },
+            "terminar": {
+                meaning: "To finish, to end",
+                pronunciation: "tehr-mee-NAHR",
+                etymology: "From Latin 'terminare' meaning to set boundaries, to end",
+                englishConnection: "Related to English 'terminate', 'terminal', and 'determine'. All from Latin meaning to set limits or boundaries.",
+                examples: ["Vamos a terminar la tarea (We're going to finish the homework)", "¿Cuándo van a terminar? (When are you going to finish?)", "Necesito terminar esto (I need to finish this)"],
+                wordType: "Verb (infinitive)",
+                quizOptions: ["To finish, to end", "To begin", "To continue", "To pause"],
+                correctAnswer: 0
+            },
+            "trabajar en grupos": {
+                meaning: "To work in groups",
+                pronunciation: "trah-bah-HAHR en GROO-pohs",
+                etymology: "Trabajar from Latin 'tripalium' (work); Grupos from Italian 'gruppo' (knot, group)",
+                englishConnection: "Trabajar relates to 'travail' (hard work). Grupos is almost identical to English 'groups' - both meaning collections of people working together.",
+                examples: ["Vamos a trabajar en grupos (We're going to work in groups)", "Me gusta trabajar en grupos (I like to work in groups)", "Trabajar en grupos es divertido (Working in groups is fun)"],
+                wordType: "Verb phrase (infinitive + prepositional phrase)",
+                quizOptions: ["To work in groups", "To work alone", "To work quietly", "To work quickly"],
+                correctAnswer: 0
+            },
+            "trabajen en grupos": {
+                meaning: "Work in groups (plural command)",
+                pronunciation: "trah-BAH-hehn en GROO-pohs",
+                etymology: "Trabajen from Latin 'tripalium' (work); Grupos from Italian 'gruppo' (knot, group)",
+                englishConnection: "Trabajen relates to 'travail'. Grupos is almost identical to 'groups' - a command for students to form working groups.",
+                examples: ["Trabajen en grupos de cuatro (Work in groups of four)", "Por favor, trabajen en grupos (Please work in groups)", "Trabajen en grupos para este proyecto (Work in groups for this project)"],
+                wordType: "Command phrase (imperative + prepositional phrase)",
+                quizOptions: ["Work in groups (plural command)", "Work alone", "Work quietly", "Work standing up"],
+                correctAnswer: 0
+            },
+            "¿puedes ayudarme?": {
+                meaning: "Can you help me?",
+                pronunciation: "PWEH-dehs ah-yoo-DAHR-meh",
+                etymology: "Puedes from Latin 'posse' (to be able); Ayudar from Latin 'adiutare' (to help); Me from Latin 'me' (me)",
+                englishConnection: "Puedes relates to 'possible' and 'potent'. Ayudar connects to 'aid' and 'adjutant' (helper). Me is identical - literally 'can you aid me?'",
+                examples: ["¿Puedes ayudarme con la tarea? (Can you help me with homework?)", "¿Puedes ayudarme, por favor? (Can you help me, please?)", "No entiendo, ¿puedes ayudarme? (I don't understand, can you help me?)"],
+                wordType: "Question phrase (modal + infinitive + pronoun)",
+                quizOptions: ["Can you help me?", "Can I help you?", "Do you need help?", "Can we help them?"],
+                correctAnswer: 0
+            },
+            "¿cómo te llamas?": {
+                meaning: "What is your name? (informal)",
+                pronunciation: "KOH-moh teh YAH-mahs",
+                etymology: "Cómo from Latin 'quomodo' (how); Te from Latin 'te' (you); Llamas from Latin 'clamare' (to call)",
+                englishConnection: "Cómo has no direct English cognate. Te is similar to 'thee'. Llamas relates to 'clamor' and 'claim' - literally 'how do you call yourself?'",
+                examples: ["¿Cómo te llamas? Me llamo María (What's your name? My name is María)", "Hola, ¿cómo te llamas? (Hi, what's your name?)", "¿Cómo te llamas tú? (What is your name?)"],
+                wordType: "Question phrase (interrogative + reflexive verb)",
+                quizOptions: ["What is your name? (informal)", "How are you?", "Where are you from?", "How old are you?"],
+                correctAnswer: 0
+            },
+            "¿cómo se dice ____ en inglés?": {
+                meaning: "How do you say ____ in English?",
+                pronunciation: "KOH-moh seh DEE-seh ____ en een-GLEHS",
+                etymology: "Cómo from Latin 'quomodo' (how); Se from Latin reflexive; Dice from Latin 'dicere' (to say); Inglés from 'English'",
+                englishConnection: "Cómo has no direct cognate. Dice relates to 'diction' and 'dictate'. Inglés is almost identical to 'English' - asking for translation.",
+                examples: ["¿Cómo se dice 'casa' en inglés? (How do you say 'casa' in English?)", "¿Cómo se dice esta palabra en inglés? (How do you say this word in English?)", "No sé cómo se dice en inglés (I don't know how to say it in English)"],
+                wordType: "Question phrase (interrogative + reflexive + verb + language)",
+                quizOptions: ["How do you say ____ in English?", "What does ____ mean?", "How do you spell ____?", "Where is ____ from?"],
+                correctAnswer: 0
+            },
+            "¿qué hora es?": {
+                meaning: "What time is it?",
+                pronunciation: "keh OH-rah ehs",
+                etymology: "Qué from Latin 'quid' (what); Hora from Latin 'hora' (hour); Es from Latin 'est' (is)",
+                englishConnection: "Qué relates to 'question'. Hora is almost identical to English 'hour'. Es relates to 'is' - literally 'what hour is it?'",
+                examples: ["¿Qué hora es? Son las tres (What time is it? It's three o'clock)", "Disculpe, ¿qué hora es? (Excuse me, what time is it?)", "¿Sabe qué hora es? (Do you know what time it is?)"],
+                wordType: "Question phrase (interrogative + noun + verb)",
+                quizOptions: ["What time is it?", "What day is it?", "What date is it?", "What year is it?"],
+                correctAnswer: 0
+            },
+            "¿puedo ir al baño?": {
+                meaning: "May I go to the bathroom?",
+                pronunciation: "PWEH-doh eer ahl BAH-nyoh",
+                etymology: "Puedo from Latin 'posse' (to be able); Ir from Latin 'ire' (to go); Baño from Latin 'balneum' (bath)",
+                englishConnection: "Puedo relates to 'possible'. Ir connects to 'itinerary'. Baño relates to 'balneology' (study of baths) - asking permission to go to the restroom.",
+                examples: ["¿Puedo ir al baño, por favor? (May I go to the bathroom, please?)", "Profesora, ¿puedo ir al baño? (Teacher, may I go to the bathroom?)", "¿Puedo ir al baño ahora? (May I go to the bathroom now?)"],
+                wordType: "Question phrase (modal + infinitive + prepositional phrase)",
+                quizOptions: ["May I go to the bathroom?", "Where is the bathroom?", "Is the bathroom free?", "Can you show me the bathroom?"],
+                correctAnswer: 0
+            },
+            // Travel vocabulary
+            "acampar": {
+                meaning: "To camp",
+                pronunciation: "ah-kahm-PAHR",
+                etymology: "From French 'camper', ultimately from Latin 'campus' (field)",
+                englishConnection: "Related to English 'camp' and 'campus'. Both Spanish and English borrowed from the same source meaning 'field' or 'open space'.",
+                examples: ["Vamos a acampar en las montañas (We're going to camp in the mountains)", "Me gusta acampar en verano (I like to camp in summer)", "¿Dónde podemos acampar? (Where can we camp?)"],
+                wordType: "Verb (infinitive)",
+                quizOptions: ["To camp", "To hike", "To swim", "To climb"],
+                correctAnswer: 0
+            },
+            "confirmar una reservación": {
+                meaning: "To confirm a reservation",
+                pronunciation: "kohn-feer-MAHR OO-nah reh-sehr-bah-see-OHN",
+                etymology: "Confirmar from Latin 'confirmare' (to strengthen); Reservación from Latin 'reservare' (to keep back)",
+                englishConnection: "Confirmar relates to 'confirm'. Reservación is almost identical to 'reservation' - both from Latin meaning to keep something set aside.",
+                examples: ["Necesito confirmar una reservación (I need to confirm a reservation)", "¿Puede confirmar una reservación? (Can you confirm a reservation?)", "Voy a confirmar una reservación de hotel (I'm going to confirm a hotel reservation)"],
+                wordType: "Verb phrase (infinitive + article + noun)",
+                quizOptions: ["To confirm a reservation", "To cancel a reservation", "To make a reservation", "To change a reservation"],
+                correctAnswer: 0
+            },
+            "hacer las maletas": {
+                meaning: "To pack suitcases",
+                pronunciation: "ah-SEHR lahs mah-LEH-tahs",
+                etymology: "Hacer from Latin 'facere' (to make/do); Maletas from French 'mallette' (small bag)",
+                englishConnection: "Hacer relates to 'factory' (place of making). Maletas connects to 'mallet' (small hammer) - originally small bags. Literally 'to make/do the suitcases'.",
+                examples: ["Tengo que hacer las maletas (I have to pack the suitcases)", "Vamos a hacer las maletas mañana (We're going to pack tomorrow)", "¿Ya hiciste las maletas? (Did you already pack?)"],
+                wordType: "Verb phrase (infinitive + article + noun)",
+                quizOptions: ["To pack suitcases", "To unpack suitcases", "To buy suitcases", "To carry suitcases"],
+                correctAnswer: 0
+            },
+            "hacer un viaje": {
+                meaning: "To take a trip",
+                pronunciation: "ah-SEHR oon bee-AH-heh",
+                etymology: "Hacer from Latin 'facere' (to make/do); Viaje from Latin 'viaticum' (provisions for a journey)",
+                englishConnection: "Hacer relates to 'factory'. Viaje connects to 'via' and 'viaduct' (road/way) - literally 'to make a journey'.",
+                examples: ["Vamos a hacer un viaje a España (We're going to take a trip to Spain)", "Quiero hacer un viaje largo (I want to take a long trip)", "¿Cuándo vas a hacer un viaje? (When are you going to take a trip?)"],
+                wordType: "Verb phrase (infinitive + article + noun)",
+                quizOptions: ["To take a trip", "To plan a trip", "To cancel a trip", "To enjoy a trip"],
+                correctAnswer: 0
+            },
+            "estar de vacaciones": {
+                meaning: "To be on vacation",
+                pronunciation: "ehs-TAHR deh bah-kah-see-OH-nehs",
+                etymology: "Estar from Latin 'stare' (to stand/be); Vacaciones from Latin 'vacare' (to be empty/free)",
+                englishConnection: "Estar relates to 'state' and 'status'. Vacaciones connects to 'vacant' and 'vacuum' - literally 'to be in a state of emptiness/freedom from work'.",
+                examples: ["Estoy de vacaciones (I'm on vacation)", "Mis padres están de vacaciones (My parents are on vacation)", "¿Cuándo estarás de vacaciones? (When will you be on vacation?)"],
+                wordType: "Verb phrase (verb + preposition + noun)",
+                quizOptions: ["To be on vacation", "To go on vacation", "To plan vacation", "To need vacation"],
+                correctAnswer: 0
+            },
+            "ir de vacaciones": {
+                meaning: "To go on vacation",
+                pronunciation: "eer deh bah-kah-see-OH-nehs",
+                etymology: "Ir from Latin 'ire' (to go); Vacaciones from Latin 'vacare' (to be empty/free)",
+                englishConnection: "Ir connects to 'itinerary'. Vacaciones relates to 'vacant' - literally 'to go into emptiness/freedom from work'.",
+                examples: ["Vamos a ir de vacaciones (We're going to go on vacation)", "¿Dónde quieres ir de vacaciones? (Where do you want to go on vacation?)", "Me gusta ir de vacaciones en verano (I like to go on vacation in summer)"],
+                wordType: "Verb phrase (infinitive + preposition + noun)",
+                quizOptions: ["To go on vacation", "To be on vacation", "To return from vacation", "To plan vacation"],
+                correctAnswer: 0
+            },
+            "ir en autobús": {
+                meaning: "To go by bus",
+                pronunciation: "eer en ah-oo-toh-BOOS",
+                etymology: "Ir from Latin 'ire' (to go); Autobús from Greek 'auto' (self) + Latin 'omnibus' (for all)",
+                englishConnection: "Ir relates to 'itinerary'. Autobús combines 'auto' (self-moving) + 'bus' (short for omnibus) - literally 'to go in self-moving vehicle for all'.",
+                examples: ["Voy a ir en autobús (I'm going to go by bus)", "Prefiero ir en autobús (I prefer to go by bus)", "¿Podemos ir en autobús? (Can we go by bus?)"],
+                wordType: "Verb phrase (infinitive + preposition + noun)",
+                quizOptions: ["To go by bus", "To go by car", "To go by train", "To go by plane"],
+                correctAnswer: 0
+            },
+            "ir en auto": {
+                meaning: "To go by car",
+                pronunciation: "eer en AH-oo-toh",
+                etymology: "Ir from Latin 'ire' (to go); Auto from Greek 'autos' (self)",
+                englishConnection: "Ir relates to 'itinerary'. Auto is identical to English 'auto' - both meaning self-moving vehicle.",
+                examples: ["Vamos a ir en auto (We're going to go by car)", "Es más rápido ir en auto (It's faster to go by car)", "¿Prefieres ir en auto? (Do you prefer to go by car?)"],
+                wordType: "Verb phrase (infinitive + preposition + noun)",
+                quizOptions: ["To go by car", "To go by bus", "To go by bike", "To go on foot"],
+                correctAnswer: 0
+            },
+            "ir en avión": {
+                meaning: "To go by plane",
+                pronunciation: "eer en ah-bee-OHN",
+                etymology: "Ir from Latin 'ire' (to go); Avión from French 'avion', from Latin 'avis' (bird)",
+                englishConnection: "Ir relates to 'itinerary'. Avión connects to 'avian' (relating to birds) - literally 'to go in bird-like machine'.",
+                examples: ["Voy a ir en avión (I'm going to go by plane)", "Es necesario ir en avión (It's necessary to go by plane)", "¿Has ido en avión? (Have you gone by plane?)"],
+                wordType: "Verb phrase (infinitive + preposition + noun)",
+                quizOptions: ["To go by plane", "To go by train", "To go by boat", "To go by car"],
+                correctAnswer: 0
+            },
+            "ir en barco": {
+                meaning: "To go by boat/ship",
+                pronunciation: "eer en BAHR-koh",
+                etymology: "Ir from Latin 'ire' (to go); Barco from Latin 'barca' (small boat)",
+                englishConnection: "Ir relates to 'itinerary'. Barco connects to 'bark' (type of sailing ship) and 'barge' - all from Latin meaning boat.",
+                examples: ["Vamos a ir en barco (We're going to go by boat)", "Me gusta ir en barco (I like to go by boat)", "¿Podemos ir en barco? (Can we go by boat?)"],
+                wordType: "Verb phrase (infinitive + preposition + noun)",
+                quizOptions: ["To go by boat/ship", "To go by plane", "To go by train", "To go by car"],
+                correctAnswer: 0
+            },
+            "ir en moto": {
+                meaning: "To go by motorcycle",
+                pronunciation: "eer en MOH-toh",
+                etymology: "Ir from Latin 'ire' (to go); Moto short for motocicleta, from Latin 'motor' (mover) + Greek 'kyklos' (circle)",
+                englishConnection: "Ir relates to 'itinerary'. Moto is short for motorcycle - 'motor' + 'cycle' (moving circles/wheels).",
+                examples: ["Voy a ir en moto (I'm going to go by motorcycle)", "Es divertido ir en moto (It's fun to go by motorcycle)", "¿Sabes ir en moto? (Do you know how to ride a motorcycle?)"],
+                wordType: "Verb phrase (infinitive + preposition + noun)",
+                quizOptions: ["To go by motorcycle", "To go by bicycle", "To go by car", "To go by bus"],
+                correctAnswer: 0
+            },
+            "ir en taxi": {
+                meaning: "To go by taxi",
+                pronunciation: "eer en TAHK-see",
+                etymology: "Ir from Latin 'ire' (to go); Taxi from French 'taximètre' (taximeter - device measuring fare)",
+                englishConnection: "Ir relates to 'itinerary'. Taxi is identical to English - both from French meaning metered vehicle for hire.",
+                examples: ["Vamos a ir en taxi (We're going to go by taxi)", "Es caro ir en taxi (It's expensive to go by taxi)", "¿Podemos ir en taxi? (Can we go by taxi?)"],
+                wordType: "Verb phrase (infinitive + preposition + noun)",
+                quizOptions: ["To go by taxi", "To go by bus", "To go by train", "To go by car"],
+                correctAnswer: 0
+            },
+            "sacar fotos": {
+                meaning: "To take photos",
+                pronunciation: "sah-KAHR FOH-tohs",
+                etymology: "Sacar from Arabic 'saqar' (to draw out); Fotos from Greek 'photos' (light)",
+                englishConnection: "Sacar has no direct English cognate. Fotos relates to 'photograph' and 'photon' - literally 'to draw out light images'.",
+                examples: ["Voy a sacar fotos (I'm going to take photos)", "Me gusta sacar fotos (I like to take photos)", "¿Puedes sacar fotos? (Can you take photos?)"],
+                wordType: "Verb phrase (infinitive + noun)",
+                quizOptions: ["To take photos", "To develop photos", "To delete photos", "To print photos"],
+                correctAnswer: 0
+            },
+            "tomar fotos": {
+                meaning: "To take photos",
+                pronunciation: "toh-MAHR FOH-tohs",
+                etymology: "Tomar from Latin 'sumere' (to take); Fotos from Greek 'photos' (light)",
+                englishConnection: "Tomar relates to 'consume' (to take in). Fotos connects to 'photograph' - literally 'to take light images'.",
+                examples: ["Vamos a tomar fotos (We're going to take photos)", "¿Quieres tomar fotos? (Do you want to take photos?)", "Siempre tomo fotos en mis viajes (I always take photos on my trips)"],
+                wordType: "Verb phrase (infinitive + noun)",
+                quizOptions: ["To take photos", "To look at photos", "To edit photos", "To share photos"],
+                correctAnswer: 0
+            },
+            "jugar a las cartas": {
+                meaning: "To play cards",
+                pronunciation: "hoo-GAHR ah lahs KAHR-tahs",
+                etymology: "Jugar from Latin 'iocare' (to joke/play); Cartas from Latin 'charta' (paper)",
+                englishConnection: "Jugar relates to 'joke' (playful activity). Cartas connects to 'chart' and 'charter' - literally 'to play with papers'.",
+                examples: ["Vamos a jugar a las cartas (We're going to play cards)", "Me gusta jugar a las cartas (I like to play cards)", "¿Sabes jugar a las cartas? (Do you know how to play cards?)"],
+                wordType: "Verb phrase (infinitive + preposition + article + noun)",
+                quizOptions: ["To play cards", "To play games", "To play music", "To play sports"],
+                correctAnswer: 0
+            },
+            "montar a caballo": {
+                meaning: "To ride a horse / To go horseback riding",
+                pronunciation: "mohn-TAHR ah kah-BAH-yoh",
+                etymology: "Montar from Latin 'montare' (to climb up); Caballo from Latin 'caballus' (horse)",
+                englishConnection: "Montar relates to 'mount' (to climb up). Caballo connects to 'cavalry' and 'cavalier' - literally 'to mount up on horse'.",
+                examples: ["Voy a montar a caballo (I'm going to ride a horse)", "Me encanta montar a caballo (I love horseback riding)", "¿Has montado a caballo? (Have you ridden a horse?)"],
+                wordType: "Verb phrase (infinitive + preposition + noun)",
+                quizOptions: ["To ride a horse / To go horseback riding", "To feed a horse", "To train a horse", "To buy a horse"],
+                correctAnswer: 0
+            },
+            "pescar": {
+                meaning: "To fish",
+                pronunciation: "pehs-KAHR",
+                etymology: "From Latin 'piscare', from 'piscis' (fish)",
+                englishConnection: "Related to English 'Pisces' (the fish zodiac sign) and 'piscine' (relating to fish). Both from Latin meaning fish.",
+                examples: ["Vamos a pescar (We're going to fish)", "Me gusta pescar en el lago (I like to fish in the lake)", "¿Sabes pescar? (Do you know how to fish?)"],
+                wordType: "Verb (infinitive)",
+                quizOptions: ["To fish", "To swim", "To boat", "To dive"],
+                correctAnswer: 0
+            },
+            "el agente de viajes": {
+                meaning: "The travel agent (male)",
+                pronunciation: "el ah-HEHN-teh deh bee-AH-hehs",
+                etymology: "Agente from Latin 'agens' (one who acts); Viajes from Latin 'viaticum' (journey provisions)",
+                englishConnection: "Agente relates to 'agent' (one who acts). Viajes connects to 'via' and 'viaduct' - literally 'the one who acts for journeys'.",
+                examples: ["El agente de viajes me ayudó (The travel agent helped me)", "Voy a hablar con el agente de viajes (I'm going to talk to the travel agent)", "El agente de viajes tiene buenas ofertas (The travel agent has good deals)"],
+                wordType: "Noun phrase (article + noun + preposition + noun)",
+                quizOptions: ["The travel agent (male)", "The tour guide", "The hotel manager", "The airline pilot"],
+                correctAnswer: 0
+            },
+            "la agente de viajes": {
+                meaning: "The travel agent (female)",
+                pronunciation: "lah ah-HEHN-teh deh bee-AH-hehs",
+                etymology: "Agente from Latin 'agens' (one who acts); Viajes from Latin 'viaticum' (journey provisions)",
+                englishConnection: "Agente relates to 'agent'. Viajes connects to 'via' - literally 'the female one who acts for journeys'.",
+                examples: ["La agente de viajes es muy profesional (The travel agent is very professional)", "Hablé con la agente de viajes (I spoke with the travel agent)", "La agente de viajes me dio un descuento (The travel agent gave me a discount)"],
+                wordType: "Noun phrase (article + noun + preposition + noun)",
+                quizOptions: ["The travel agent (female)", "The tour guide", "The hotel manager", "The flight attendant"],
+                correctAnswer: 0
+            },
+            "el inspector de aduanas": {
+                meaning: "The customs inspector (male)",
+                pronunciation: "el eens-pehk-TOHR deh ah-DWAH-nahs",
+                etymology: "Inspector from Latin 'inspectare' (to look into); Aduanas from Arabic 'ad-diwan' (customs house)",
+                englishConnection: "Inspector is almost identical to English 'inspector'. Aduanas has no direct English cognate but relates to customs/duties.",
+                examples: ["El inspector de aduanas revisó mi equipaje (The customs inspector checked my luggage)", "Tengo que hablar con el inspector de aduanas (I have to talk to the customs inspector)", "El inspector de aduanas fue muy amable (The customs inspector was very kind)"],
+                wordType: "Noun phrase (article + noun + preposition + noun)",
+                quizOptions: ["The customs inspector (male)", "The security guard", "The immigration officer", "The baggage handler"],
+                correctAnswer: 0
+            },
+            "la inspectora de aduanas": {
+                meaning: "The customs inspector (female)",
+                pronunciation: "lah eens-pehk-TOH-rah deh ah-DWAH-nahs",
+                etymology: "Inspectora from Latin 'inspectare' (to look into); Aduanas from Arabic 'ad-diwan' (customs house)",
+                englishConnection: "Inspectora relates to 'inspector'. Aduanas connects to customs duties - literally 'the female one who looks into customs'.",
+                examples: ["La inspectora de aduanas fue muy eficiente (The customs inspector was very efficient)", "Hablé con la inspectora de aduanas (I spoke with the customs inspector)", "La inspectora de aduanas me hizo preguntas (The customs inspector asked me questions)"],
+                wordType: "Noun phrase (article + noun + preposition + noun)",
+                quizOptions: ["The customs inspector (female)", "The security officer", "The immigration agent", "The airport worker"],
+                correctAnswer: 0
+            },
+            "el viajero": {
+                meaning: "The traveler (male)",
+                pronunciation: "el bee-ah-HEH-roh",
+                etymology: "From Latin 'viaticum' (provisions for a journey) + agent suffix -ero",
+                englishConnection: "Viajero relates to 'via' and 'viaduct' (road/way). The -ero suffix is like English -er (one who does something).",
+                examples: ["El viajero llegó tarde (The traveler arrived late)", "Soy un viajero frecuente (I'm a frequent traveler)", "El viajero necesita un pasaporte (The traveler needs a passport)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The traveler (male)", "The tourist", "The passenger", "The guide"],
+                correctAnswer: 0
+            },
+            "la viajera": {
+                meaning: "The traveler (female)",
+                pronunciation: "lah bee-ah-HEH-rah",
+                etymology: "From Latin 'viaticum' (provisions for a journey) + agent suffix -era",
+                englishConnection: "Viajera relates to 'via' and 'viaduct'. The -era suffix indicates female agent (one who does something).",
+                examples: ["La viajera perdió su maleta (The traveler lost her suitcase)", "Es una viajera experimentada (She's an experienced traveler)", "La viajera compró souvenirs (The traveler bought souvenirs)"],
+                wordType: "Noun (feminine)",
+                quizOptions: ["The traveler (female)", "The tourist", "The passenger", "The guide"],
+                correctAnswer: 0
+            },
+            "el aeropuerto": {
+                meaning: "The airport",
+                pronunciation: "el ah-eh-roh-PWEHR-toh",
+                etymology: "From Latin 'aer' (air) + 'portus' (port/harbor)",
+                englishConnection: "Aeropuerto combines 'aero' (air, like in 'aeronautics') + 'puerto' (port) - literally 'air port' or 'harbor for aircraft'.",
+                examples: ["Voy al aeropuerto (I'm going to the airport)", "El aeropuerto está lejos (The airport is far)", "Mi vuelo sale del aeropuerto a las tres (My flight leaves from the airport at three)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The airport", "The train station", "The bus terminal", "The seaport"],
+                correctAnswer: 0
+            },
+            "la agencia de viajes": {
+                meaning: "The travel agency",
+                pronunciation: "lah ah-HEHN-see-ah deh bee-AH-hehs",
+                etymology: "Agencia from Latin 'agentia' (action/agency); Viajes from Latin 'viaticum' (journey provisions)",
+                englishConnection: "Agencia is almost identical to 'agency'. Viajes relates to 'via' - literally 'the agency for journeys'.",
+                examples: ["Fui a la agencia de viajes (I went to the travel agency)", "La agencia de viajes tiene buenas ofertas (The travel agency has good deals)", "Trabajo en una agencia de viajes (I work at a travel agency)"],
+                wordType: "Noun phrase (article + noun + preposition + noun)",
+                quizOptions: ["The travel agency", "The hotel", "The airline office", "The tourist information"],
+                correctAnswer: 0
+            },
+            "el campo": {
+                meaning: "The countryside, the field",
+                pronunciation: "el KAHM-poh",
+                etymology: "From Latin 'campus' meaning field or plain",
+                englishConnection: "Related to English 'camp' and 'campus' - all from Latin meaning open field or space.",
+                examples: ["Me gusta el campo (I like the countryside)", "Vamos al campo este fin de semana (We're going to the countryside this weekend)", "El campo es muy tranquilo (The countryside is very peaceful)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The countryside, the field", "The city", "The beach", "The mountain"],
+                correctAnswer: 0
+            },
+            "el equipaje": {
+                meaning: "The luggage, the baggage",
+                pronunciation: "el eh-kee-PAH-heh",
+                etymology: "From French 'équipage' meaning equipment or crew's belongings",
+                englishConnection: "Related to English 'equip' and 'equipment' - originally meaning the gear and supplies needed for a journey.",
+                examples: ["Mi equipaje es muy pesado (My luggage is very heavy)", "¿Dónde está mi equipaje? (Where is my luggage?)", "Necesito hacer el equipaje (I need to pack my luggage)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The luggage, the baggage", "The suitcase", "The backpack", "The purse"],
+                correctAnswer: 0
+            },
+            "la estación de autobuses": {
+                meaning: "The bus station",
+                pronunciation: "lah ehs-tah-see-OHN deh ah-oo-toh-BOO-sehs",
+                etymology: "Estación from Latin 'statio' (standing place); Autobuses from Greek 'auto' (self) + Latin 'omnibus' (for all)",
+                englishConnection: "Estación relates to 'station' (standing/stopping place). Autobuses combines 'auto' (self-moving) + 'buses' - literally 'the standing place for self-moving vehicles'.",
+                examples: ["Voy a la estación de autobuses (I'm going to the bus station)", "La estación de autobuses está cerca (The bus station is nearby)", "¿Dónde está la estación de autobuses? (Where is the bus station?)"],
+                wordType: "Noun phrase (article + noun + preposition + noun)",
+                quizOptions: ["The bus station", "The train station", "The subway station", "The airport"],
+                correctAnswer: 0
+            },
+            "la estación del metro": {
+                meaning: "The subway/metro station",
+                pronunciation: "lah ehs-tah-see-OHN del MEH-troh",
+                etymology: "Estación from Latin 'statio' (standing place); Metro from French 'métropolitain' (metropolitan railway)",
+                englishConnection: "Estación relates to 'station'. Metro is identical to English 'metro' - both from French meaning metropolitan underground railway.",
+                examples: ["Bajo en la estación del metro (I get off at the metro station)", "La estación del metro está cerrada (The metro station is closed)", "¿Cuál es la próxima estación del metro? (What's the next metro station?)"],
+                wordType: "Noun phrase (article + noun + preposition + article + noun)",
+                quizOptions: ["The subway/metro station", "The bus station", "The train station", "The airport terminal"],
+                correctAnswer: 0
+            },
+            "la estación de tren": {
+                meaning: "The train station",
+                pronunciation: "lah ehs-tah-see-OHN deh trehn",
+                etymology: "Estación from Latin 'statio' (standing place); Tren from English 'train' via French 'train'",
+                englishConnection: "Estación relates to 'station'. Tren is almost identical to English 'train' - both meaning connected railway cars.",
+                examples: ["Llegamos a la estación de tren (We arrived at the train station)", "La estación de tren es muy grande (The train station is very big)", "¿A qué hora sale el tren de la estación? (What time does the train leave the station?)"],
+                wordType: "Noun phrase (article + noun + preposition + noun)",
+                quizOptions: ["The train station", "The bus station", "The subway station", "The airport"],
+                correctAnswer: 0
+            },
+            "la llegada": {
+                meaning: "The arrival",
+                pronunciation: "lah yeh-GAH-dah",
+                etymology: "From the verb 'llegar' (to arrive), ultimately from Latin 'plicare' (to fold/approach)",
+                englishConnection: "No direct English cognate, but the concept is universal. English uses Germanic 'arrival' while Spanish uses this Latin-derived term meaning 'the act of arriving'.",
+                examples: ["La llegada del vuelo es a las cinco (The flight arrival is at five)", "Esperamos su llegada (We await your arrival)", "La llegada fue muy emocionante (The arrival was very exciting)"],
+                wordType: "Noun (feminine)",
+                quizOptions: ["The arrival", "The departure", "The delay", "The cancellation"],
+                correctAnswer: 0
+            },
+            "el mar": {
+                meaning: "The sea, the ocean",
+                pronunciation: "el mahr",
+                etymology: "From Latin 'mare' meaning sea",
+                englishConnection: "Related to English 'marine', 'maritime', and 'mariner'. All from Latin meaning relating to the sea.",
+                examples: ["Me gusta nadar en el mar (I like to swim in the sea)", "El mar está muy tranquilo (The sea is very calm)", "Vamos a la playa para ver el mar (We're going to the beach to see the ocean)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The sea, the ocean", "The lake", "The river", "The pool"],
+                correctAnswer: 0
+            },
+            "el paisaje": {
+                meaning: "The landscape, the scenery",
+                pronunciation: "el pah-ee-SAH-heh",
+                etymology: "From French 'paysage', from 'pays' (country) + suffix -age",
+                englishConnection: "Related to English 'landscape' through French. Both meaning the visible features of an area of countryside or land.",
+                examples: ["El paisaje es hermoso (The landscape is beautiful)", "Me gusta fotografiar el paisaje (I like to photograph the scenery)", "Este paisaje es muy relajante (This scenery is very relaxing)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The landscape, the scenery", "The building", "The city", "The road"],
+                correctAnswer: 0
+            },
+            "el pasaje": {
+                meaning: "The ticket, the fare",
+                pronunciation: "el pah-SAH-heh",
+                etymology: "From Latin 'passagium' meaning passage or right to pass",
+                englishConnection: "Related to English 'passage' - originally meaning the right to pass or travel, now commonly used for travel tickets.",
+                examples: ["Compré el pasaje de avión (I bought the plane ticket)", "¿Cuánto cuesta el pasaje? (How much does the ticket cost?)", "Necesito mi pasaje para viajar (I need my ticket to travel)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The ticket, the fare", "The passport", "The luggage", "The seat"],
+                correctAnswer: 0
+            },
+            "el pasaje de ida y vuelta": {
+                meaning: "The round-trip ticket",
+                pronunciation: "el pah-SAH-heh deh EE-dah ee BWEL-tah",
+                etymology: "Pasaje from Latin 'passagium' (passage); Ida from Latin 'ire' (to go); Vuelta from Latin 'volvere' (to turn/return)",
+                englishConnection: "Pasaje relates to 'passage'. Ida connects to 'itinerary' (going). Vuelta relates to 'revolve' (turning back) - literally 'ticket of going and returning'.",
+                examples: ["Compré un pasaje de ida y vuelta (I bought a round-trip ticket)", "El pasaje de ida y vuelta es más barato (The round-trip ticket is cheaper)", "¿Tiene pasajes de ida y vuelta? (Do you have round-trip tickets?)"],
+                wordType: "Noun phrase (article + noun + preposition + noun + conjunction + noun)",
+                quizOptions: ["The round-trip ticket", "The one-way ticket", "The boarding pass", "The travel insurance"],
+                correctAnswer: 0
+            },
+            "el pasaporte": {
+                meaning: "The passport",
+                pronunciation: "el pah-sah-POHR-teh",
+                etymology: "From French 'passeport', from 'passer' (to pass) + 'port' (harbor/gate)",
+                englishConnection: "Almost identical to English 'passport' - both from French meaning 'pass port' or document allowing passage through ports/borders.",
+                examples: ["Necesito mi pasaporte para viajar (I need my passport to travel)", "¿Dónde está tu pasaporte? (Where is your passport?)", "Mi pasaporte expira el próximo año (My passport expires next year)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The passport", "The visa", "The ID card", "The driver's license"],
+                correctAnswer: 0
+            },
+            "la playa": {
+                meaning: "The beach",
+                pronunciation: "lah PLAH-yah",
+                etymology: "From Latin 'plagia' meaning flat area, shore",
+                englishConnection: "No direct English cognate, but related to 'plain' and 'plaza' through Latin meaning flat area. Spanish kept the coastal meaning.",
+                examples: ["Vamos a la playa (We're going to the beach)", "La playa está muy limpia (The beach is very clean)", "Me gusta caminar por la playa (I like to walk on the beach)"],
+                wordType: "Noun (feminine)",
+                quizOptions: ["The beach", "The mountain", "The forest", "The desert"],
+                correctAnswer: 0
+            },
+            "la salida": {
+                meaning: "The departure, the exit",
+                pronunciation: "lah sah-LEE-dah",
+                etymology: "From the verb 'salir' (to leave/exit), from Latin 'salire' (to leap/jump out)",
+                englishConnection: "Related to English 'salient' (jumping out/prominent). The concept of 'jumping out' evolved to mean leaving or exiting.",
+                examples: ["La salida del vuelo es a las ocho (The flight departure is at eight)", "¿Dónde está la salida? (Where is the exit?)", "La salida de emergencia está cerrada (The emergency exit is closed)"],
+                wordType: "Noun (feminine)",
+                quizOptions: ["The departure, the exit", "The arrival, the entrance", "The delay", "The gate"],
+                correctAnswer: 0
+            },
+            "la tabla de windsurf": {
+                meaning: "The windsurfing board",
+                pronunciation: "lah TAH-blah deh WEEN-soor",
+                etymology: "Tabla from Latin 'tabula' (board/plank); Windsurf from English 'wind' + 'surf'",
+                englishConnection: "Tabla relates to 'table' and 'tablet' (flat surfaces). Windsurf is borrowed directly from English - literally 'board for wind-surfing'.",
+                examples: ["Alquilé una tabla de windsurf (I rented a windsurfing board)", "¿Sabes usar una tabla de windsurf? (Do you know how to use a windsurfing board?)", "La tabla de windsurf es muy ligera (The windsurfing board is very light)"],
+                wordType: "Noun phrase (article + noun + preposition + noun)",
+                quizOptions: ["The windsurfing board", "The surfboard", "The sailboat", "The kayak"],
+                correctAnswer: 0
+            },
+            // Feelings and states vocabulary
+            "abierto/a": {
+                meaning: "Open",
+                pronunciation: "ah-bee-EHR-toh/tah",
+                etymology: "From Latin 'apertus' meaning opened, uncovered",
+                englishConnection: "Related to English 'aperture' (opening in camera), 'aperitif' (drink that opens appetite). Both from Latin meaning to open or uncover.",
+                examples: ["La tienda está abierta (The store is open)", "Soy una persona muy abierta (I'm a very open person)", "¿Está abierto el museo? (Is the museum open?)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Open", "Closed", "Big", "Small"],
+                correctAnswer: 0
+            },
+            "aburrido/a": {
+                meaning: "Bored, boring",
+                pronunciation: "ah-boo-RREE-doh/dah",
+                etymology: "From Latin 'abhorrere' meaning to shrink back from, through evolution meaning tedious",
+                englishConnection: "No direct English cognate, but the feeling is universal. English uses Germanic 'bored' while Spanish uses this Latin-derived term meaning 'shrunk back from interest'.",
+                examples: ["Estoy muy aburrido (I'm very bored)", "Esta película es aburrida (This movie is boring)", "Los niños están aburridos (The children are bored)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Bored, boring", "Excited", "Happy", "Angry"],
+                correctAnswer: 0
+            },
+            "alegre": {
+                meaning: "Happy, cheerful, joyful",
+                pronunciation: "ah-LEH-greh",
+                etymology: "From Latin 'alacer' meaning lively, eager, cheerful",
+                englishConnection: "Related to English 'alacrity' (cheerful readiness). Also connects to musical term 'allegro' (lively, fast tempo) - all from Latin meaning lively and cheerful.",
+                examples: ["Me siento muy alegre hoy (I feel very happy today)", "Es una persona alegre (She's a cheerful person)", "La música alegre me gusta (I like cheerful music)"],
+                wordType: "Adjective (same form for masculine/feminine)",
+                quizOptions: ["Happy, cheerful, joyful", "Sad", "Angry", "Tired"],
+                correctAnswer: 0
+            },
+            "amable": {
+                meaning: "Kind, nice, friendly",
+                pronunciation: "ah-MAH-bleh",
+                etymology: "From Latin 'amabilis' meaning lovable, worthy of love",
+                englishConnection: "Related to English 'amiable' (friendly, pleasant). Both from Latin meaning lovable or worthy of affection.",
+                examples: ["Eres muy amable (You are very kind)", "La profesora es amable (The teacher is nice)", "Qué amable de tu parte (How kind of you)"],
+                wordType: "Adjective (same form for masculine/feminine)",
+                quizOptions: ["Kind, nice, friendly", "Mean", "Rude", "Selfish"],
+                correctAnswer: 0
+            },
+            "avergonzado/a": {
+                meaning: "Embarrassed, ashamed",
+                pronunciation: "ah-behr-gohn-SAH-doh/dah",
+                etymology: "From 'vergüenza' (shame) + past participle ending, ultimately from Latin 'verecundia' (modesty, shame)",
+                englishConnection: "No direct English cognate, but relates to concepts of shame and modesty. English uses Germanic 'embarrassed' while Spanish uses this Latin-derived term.",
+                examples: ["Estoy avergonzado de mi error (I'm embarrassed about my mistake)", "Se sintió avergonzada (She felt ashamed)", "No debes estar avergonzado (You shouldn't be embarrassed)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Embarrassed, ashamed", "Proud", "Confident", "Happy"],
+                correctAnswer: 0
+            },
+            "cansado/a": {
+                meaning: "Tired, exhausted",
+                pronunciation: "kahn-SAH-doh/dah",
+                etymology: "From Latin 'quassare' meaning to shake violently, evolved to mean worn out",
+                englishConnection: "No direct English cognate, but the concept is universal. The Latin root suggests being 'shaken up' or worn down, leading to tiredness.",
+                examples: ["Estoy muy cansado (I'm very tired)", "Después del trabajo estoy cansada (After work I'm exhausted)", "Los estudiantes están cansados (The students are tired)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Tired, exhausted", "Energetic", "Awake", "Strong"],
+                correctAnswer: 0
+            },
+            "cerrado/a": {
+                meaning: "Closed",
+                pronunciation: "seh-RRAH-doh/dah",
+                etymology: "From Latin 'serrare' meaning to lock, to close tightly",
+                englishConnection: "Related to English 'serrated' (having a jagged edge like a saw, from the locking teeth). Both from Latin meaning to lock or close securely.",
+                examples: ["La puerta está cerrada (The door is closed)", "El banco está cerrado (The bank is closed)", "Tengo la mente cerrada (I have a closed mind)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Closed", "Open", "Broken", "New"],
+                correctAnswer: 0
+            },
+            "cómodo/a": {
+                meaning: "Comfortable",
+                pronunciation: "KOH-moh-doh/dah",
+                etymology: "From Latin 'commodus' meaning convenient, suitable, comfortable",
+                englishConnection: "Related to English 'commodious' (spacious and comfortable) and 'accommodate' (make comfortable). All from Latin meaning suitable or convenient.",
+                examples: ["Esta silla es muy cómoda (This chair is very comfortable)", "Me siento cómodo aquí (I feel comfortable here)", "¿Estás cómoda? (Are you comfortable?)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Comfortable", "Uncomfortable", "Hard", "Cold"],
+                correctAnswer: 0
+            },
+            "confundido/a": {
+                meaning: "Confused, mixed up",
+                pronunciation: "kohn-foon-DEE-doh/dah",
+                etymology: "From Latin 'confundere' meaning to pour together, to mix up, to confuse",
+                englishConnection: "Related to English 'confound' (perplex) and 'confuse'. All from Latin meaning to mix things together, leading to lack of clarity.",
+                examples: ["Estoy confundido con las instrucciones (I'm confused with the instructions)", "La estudiante está confundida (The student is confused)", "No estés confundido (Don't be confused)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Confused, mixed up", "Clear", "Certain", "Focused"],
+                correctAnswer: 0
+            },
+            "contento/a": {
+                meaning: "Happy, content, pleased",
+                pronunciation: "kohn-TEHN-toh/tah",
+                etymology: "From Latin 'contentus' meaning satisfied, contained, pleased",
+                englishConnection: "Related to English 'content' (satisfied) and 'contentment'. Both from Latin meaning contained or satisfied with what one has.",
+                examples: ["Estoy contento con mi trabajo (I'm happy with my job)", "Los padres están contentos (The parents are pleased)", "Me siento contenta hoy (I feel happy today)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Happy, content, pleased", "Sad", "Angry", "Worried"],
+                correctAnswer: 0
+            },
+            "desordenado/a": {
+                meaning: "Messy, disorganized",
+                pronunciation: "deh-sohr-deh-NAH-doh/dah",
+                etymology: "From 'des-' (un-) + 'orden' (order) + past participle ending, from Latin 'ordo' (order)",
+                englishConnection: "Literally 'un-ordered'. Orden relates to English 'order', 'orderly', and 'ordinary'. The prefix 'des-' is like English 'dis-' meaning opposite.",
+                examples: ["Mi cuarto está desordenado (My room is messy)", "Soy una persona desordenada (I'm a disorganized person)", "La casa está desordenada (The house is messy)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Messy, disorganized", "Neat", "Clean", "Organized"],
+                correctAnswer: 0
+            },
+            "enamorado/a (de)": {
+                meaning: "In love (with)",
+                pronunciation: "eh-nah-moh-RAH-doh/dah (deh)",
+                etymology: "From 'en-' (in) + 'amor' (love) + past participle ending, from Latin 'amor' (love)",
+                englishConnection: "Literally 'in-loved'. Amor relates to English 'amorous', 'amour', and 'amateur' (lover of something). All from Latin meaning love.",
+                examples: ["Estoy enamorado de ti (I'm in love with you)", "Ella está enamorada de la música (She's in love with music)", "Los jóvenes están enamorados (The young people are in love)"],
+                wordType: "Adjective (masculine/feminine forms) + preposition",
+                quizOptions: ["In love (with)", "Angry", "Sad", "Bored"],
+                correctAnswer: 0
+            },
+            "enojado/a": {
+                meaning: "Angry, mad",
+                pronunciation: "eh-noh-HAH-doh/dah",
+                etymology: "From 'enojo' (anger) + past participle ending, possibly from Latin 'inodiare' (to make hateful)",
+                englishConnection: "No direct English cognate, but the concept is universal. English uses Germanic 'angry' while Spanish uses this Latin-derived term meaning filled with displeasure.",
+                examples: ["Estoy enojado contigo (I'm angry with you)", "Mi mamá está enojada (My mom is mad)", "¿Por qué estás enojada? (Why are you angry?)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Angry, mad", "Happy", "Calm", "Excited"],
+                correctAnswer: 0
+            },
+            "equivocado/a": {
+                meaning: "Wrong, mistaken",
+                pronunciation: "eh-kee-boh-KAH-doh/dah",
+                etymology: "From Latin 'aequivocus' meaning ambiguous, having double meaning, leading to mistakes",
+                englishConnection: "Related to English 'equivocal' (ambiguous, misleading) and 'equivocate' (use ambiguous language). All from Latin meaning having double meaning.",
+                examples: ["Estás equivocado (You are wrong)", "La respuesta está equivocada (The answer is wrong)", "Me siento equivocada (I feel mistaken)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Wrong, mistaken", "Right", "Correct", "Sure"],
+                correctAnswer: 0
+            },
+            "feliz": {
+                meaning: "Happy, joyful",
+                pronunciation: "feh-LEES",
+                etymology: "From Latin 'felix' meaning fruitful, successful, happy",
+                englishConnection: "Related to English 'felicity' (happiness), 'felicitate' (congratulate), and appears in names like 'Felix'. All from Latin meaning fruitful or blessed.",
+                examples: ["Soy muy feliz (I'm very happy)", "¡Feliz cumpleaños! (Happy birthday!)", "Los niños están felices (The children are happy)"],
+                wordType: "Adjective (same form for masculine/feminine)",
+                quizOptions: ["Happy, joyful", "Sad", "Angry", "Worried"],
+                correctAnswer: 0
+            },
+            "limpio/a": {
+                meaning: "Clean",
+                pronunciation: "LEEM-pee-oh/ah",
+                etymology: "From Latin 'limpidus' meaning clear, transparent, pure",
+                englishConnection: "Related to English 'limpid' (clear, transparent, especially of water). Both from Latin meaning clear and pure, extended to mean clean.",
+                examples: ["La casa está limpia (The house is clean)", "Tengo las manos limpias (I have clean hands)", "¿Está limpio el baño? (Is the bathroom clean?)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Clean", "Dirty", "Wet", "Dry"],
+                correctAnswer: 0
+            },
+            "listo/a": {
+                meaning: "Ready, smart, clever",
+                pronunciation: "LEES-toh/tah",
+                etymology: "From Latin 'licitus' meaning permitted, then evolved to mean prepared or clever",
+                englishConnection: "Related to English 'list' (prepared catalog) and 'enlist' (prepare for service). The evolution from 'permitted' to 'ready' shows preparation concept.",
+                examples: ["¿Estás listo? (Are you ready?)", "Es un niño muy listo (He's a very smart boy)", "La comida está lista (The food is ready)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Ready, smart, clever", "Slow", "Unprepared", "Confused"],
+                correctAnswer: 0
+            },
+            "nervioso/a": {
+                meaning: "Nervous, anxious",
+                pronunciation: "nehr-bee-OH-soh/sah",
+                etymology: "From Latin 'nervosus' meaning sinewy, vigorous, later meaning relating to nerves",
+                englishConnection: "Almost identical to English 'nervous'. Both from Latin relating to nerves and sinews, evolved to mean anxious or agitated.",
+                examples: ["Estoy nervioso por el examen (I'm nervous about the exam)", "Se pone nerviosa cuando habla en público (She gets nervous when speaking in public)", "¿Por qué estás nervioso? (Why are you nervous?)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Nervous, anxious", "Calm", "Relaxed", "Confident"],
+                correctAnswer: 0
+            },
+            "ocupado/a": {
+                meaning: "Busy, occupied",
+                pronunciation: "oh-koo-PAH-doh/dah",
+                etymology: "From Latin 'occupatus' meaning seized, taken possession of, busy",
+                englishConnection: "Related to English 'occupy', 'occupation', and 'occupant'. All from Latin meaning to take possession of or fill up space/time.",
+                examples: ["Estoy muy ocupado hoy (I'm very busy today)", "La mesa está ocupada (The table is occupied)", "¿Estás ocupada esta noche? (Are you busy tonight?)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Busy, occupied", "Free", "Available", "Relaxed"],
+                correctAnswer: 0
+            },
+            "ordenado/a": {
+                meaning: "Neat, organized, tidy",
+                pronunciation: "ohr-deh-NAH-doh/dah",
+                etymology: "From Latin 'ordinatus' meaning arranged, ordered, organized",
+                englishConnection: "Related to English 'order', 'orderly', 'ordinary', and 'coordinate'. All from Latin meaning to arrange or put in sequence.",
+                examples: ["Mi cuarto está muy ordenado (My room is very neat)", "Es una persona ordenada (She's an organized person)", "Mantén tu escritorio ordenado (Keep your desk tidy)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Neat, organized, tidy", "Messy", "Dirty", "Chaotic"],
+                correctAnswer: 0
+            },
+            "preocupado/a (por)": {
+                meaning: "Worried (about), concerned",
+                pronunciation: "preh-oh-koo-PAH-doh/dah (pohr)",
+                etymology: "From 'pre-' (before) + 'ocupar' (to occupy), from Latin meaning 'occupied beforehand' with thoughts",
+                englishConnection: "Related to 'preoccupied' in English - literally 'occupied beforehand' with worrying thoughts. Both languages use the same concept of mental occupation.",
+                examples: ["Estoy preocupado por el examen (I'm worried about the exam)", "Mis padres están preocupados por mí (My parents are worried about me)", "No estés preocupada (Don't be worried)"],
+                wordType: "Adjective (masculine/feminine forms) + preposition",
+                quizOptions: ["Worried (about), concerned", "Calm", "Happy", "Confident"],
+                correctAnswer: 0
+            },
+            "seguro/a": {
+                meaning: "Sure, certain, safe, secure",
+                pronunciation: "seh-GOO-roh/rah",
+                etymology: "From Latin 'securus' meaning free from care, safe, secure",
+                englishConnection: "Related to English 'secure', 'security', and 'sure'. All from Latin meaning free from worry or danger, hence safe and certain.",
+                examples: ["Estoy seguro de la respuesta (I'm sure of the answer)", "Este lugar es seguro (This place is safe)", "¿Estás segura? (Are you certain?)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Sure, certain, safe, secure", "Uncertain", "Dangerous", "Confused"],
+                correctAnswer: 0
+            },
+            "sucio/a": {
+                meaning: "Dirty, filthy",
+                pronunciation: "SOO-see-oh/ah",
+                etymology: "From Latin 'sucidus' meaning filthy, or possibly from 'succus' (juice) referring to stains",
+                englishConnection: "No direct English cognate, but the concept is universal. English uses Germanic 'dirty' while Spanish uses this Latin-derived term meaning stained or unclean.",
+                examples: ["Mi ropa está sucia (My clothes are dirty)", "El baño está sucio (The bathroom is filthy)", "Tengo las manos sucias (I have dirty hands)"],
+                wordType: "Adjective (masculine/feminine forms)",
+                quizOptions: ["Dirty, filthy", "Clean", "Fresh", "Pure"],
+                correctAnswer: 0
+            },
+            "triste": {
+                meaning: "Sad, sorrowful",
+                pronunciation: "TREES-teh",
+                etymology: "From Latin 'tristis' meaning sad, sorrowful, gloomy",
+                englishConnection: "No direct English cognate, but appears in English words like 'tristesse' (borrowed from French). The Latin root means sorrowful or gloomy.",
+                examples: ["Me siento triste hoy (I feel sad today)", "Es una historia triste (It's a sad story)", "¿Por qué estás triste? (Why are you sad?)"],
+                wordType: "Adjective (same form for masculine/feminine)",
+                quizOptions: ["Sad, sorrowful", "Happy", "Excited", "Angry"],
+                correctAnswer: 0
+            },
+            // Seasons and months vocabulary
+            "el invierno": {
+                meaning: "The winter",
+                pronunciation: "el een-bee-EHR-noh",
+                etymology: "From Latin 'hibernum' meaning winter, relating to hibernation and cold season",
+                englishConnection: "Related to English 'hibernate' (winter sleep) and 'hibernal' (relating to winter). Both from Latin meaning the cold, dormant season.",
+                examples: ["En el invierno hace mucho frío (In winter it's very cold)", "Mi estación favorita es el invierno (My favorite season is winter)", "El invierno dura tres meses (Winter lasts three months)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The winter", "The summer", "The spring", "The autumn"],
+                correctAnswer: 0
+            },
+            "diciembre": {
+                meaning: "December",
+                pronunciation: "dee-see-EHM-breh",
+                etymology: "From Latin 'december' meaning the tenth month (in the original Roman calendar that started with March)",
+                englishConnection: "Almost identical to English 'December' - both from Latin meaning 'tenth month' in the old Roman calendar system.",
+                examples: ["Mi cumpleaños es en diciembre (My birthday is in December)", "Diciembre es el último mes del año (December is the last month of the year)", "En diciembre celebramos la Navidad (In December we celebrate Christmas)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["December", "November", "January", "October"],
+                correctAnswer: 0
+            },
+            "enero": {
+                meaning: "January",
+                pronunciation: "eh-NEH-roh",
+                etymology: "From Latin 'Ianuarius' named after Janus, the Roman god of beginnings and transitions",
+                englishConnection: "Related to English 'January' - both named after Janus, the two-faced Roman god who looked backward and forward, perfect for the transition to a new year.",
+                examples: ["Enero es el primer mes del año (January is the first month of the year)", "En enero hace mucho frío (In January it's very cold)", "Las clases empiezan en enero (Classes start in January)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["January", "February", "March", "December"],
+                correctAnswer: 0
+            },
+            "febrero": {
+                meaning: "February",
+                pronunciation: "feh-BREH-roh",
+                etymology: "From Latin 'Februarius' named after Februa, Roman festival of purification",
+                englishConnection: "Related to English 'February' - both from Latin referring to purification rituals held during this month in ancient Rome.",
+                examples: ["Febrero es el mes más corto (February is the shortest month)", "En febrero celebramos el Día de San Valentín (In February we celebrate Valentine's Day)", "Febrero tiene 28 días (February has 28 days)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["February", "January", "March", "April"],
+                correctAnswer: 0
+            },
+            "la primavera": {
+                meaning: "The spring",
+                pronunciation: "lah pree-mah-BEH-rah",
+                etymology: "From Latin 'prima vera' meaning 'first spring' or 'first green time'",
+                englishConnection: "Literally means 'first spring' or 'first green time' from Latin. English 'spring' comes from Germanic roots meaning 'to jump up' (like plants sprouting).",
+                examples: ["La primavera es muy hermosa (Spring is very beautiful)", "En la primavera florecen las plantas (In spring plants bloom)", "Me gusta caminar en la primavera (I like to walk in spring)"],
+                wordType: "Noun (feminine)",
+                quizOptions: ["The spring", "The summer", "The winter", "The autumn"],
+                correctAnswer: 0
+            },
+            "marzo": {
+                meaning: "March",
+                pronunciation: "MAHR-soh",
+                etymology: "From Latin 'Martius' named after Mars, the Roman god of war",
+                englishConnection: "Related to English 'March' - both named after Mars, the Roman god of war. March was originally the first month of the Roman year, when military campaigns resumed.",
+                examples: ["Marzo es el tercer mes del año (March is the third month of the year)", "En marzo empieza la primavera (In March spring begins)", "Mi hermana nació en marzo (My sister was born in March)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["March", "April", "May", "February"],
+                correctAnswer: 0
+            },
+            "abril": {
+                meaning: "April",
+                pronunciation: "ah-BREEL",
+                etymology: "From Latin 'Aprilis' possibly from 'aperire' (to open) referring to opening buds and flowers",
+                englishConnection: "Related to English 'April' - both from Latin possibly meaning 'to open' (like flowers opening in spring) or named after Aphrodite/Venus.",
+                examples: ["Abril es un mes de primavera (April is a spring month)", "En abril llueve mucho (In April it rains a lot)", "Las flores florecen en abril (Flowers bloom in April)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["April", "March", "May", "June"],
+                correctAnswer: 0
+            },
+            "mayo": {
+                meaning: "May",
+                pronunciation: "MAH-yoh",
+                etymology: "From Latin 'Maius' named after Maia, Roman goddess of growth and nurturing",
+                englishConnection: "Related to English 'May' - both named after Maia, the Roman goddess of growth and spring, mother of Mercury in Roman mythology.",
+                examples: ["Mayo es un mes muy bonito (May is a very beautiful month)", "En mayo hace buen tiempo (In May the weather is nice)", "El Día de las Madres es en mayo (Mother's Day is in May)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["May", "April", "June", "March"],
+                correctAnswer: 0
+            },
+            "el verano": {
+                meaning: "The summer",
+                pronunciation: "el beh-RAH-noh",
+                etymology: "From Latin 'veranum' meaning spring/summer season, related to 'ver' (spring)",
+                englishConnection: "Related to English 'vernal' (relating to spring). English 'summer' comes from Germanic roots, while Spanish kept the Latin term for the warm season.",
+                examples: ["El verano es mi estación favorita (Summer is my favorite season)", "En el verano vamos a la playa (In summer we go to the beach)", "El verano es muy caluroso (Summer is very hot)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The summer", "The winter", "The spring", "The autumn"],
+                correctAnswer: 0
+            },
+            "junio": {
+                meaning: "June",
+                pronunciation: "HOO-nee-oh",
+                etymology: "From Latin 'Iunius' named after Juno, Roman goddess of marriage and family",
+                englishConnection: "Related to English 'June' - both named after Juno, Roman goddess of marriage. June is still considered a popular month for weddings.",
+                examples: ["Junio es el sexto mes del año (June is the sixth month of the year)", "En junio empieza el verano (In June summer begins)", "Me caso en junio (I'm getting married in June)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["June", "July", "May", "August"],
+                correctAnswer: 0
+            },
+            "julio": {
+                meaning: "July",
+                pronunciation: "HOO-lee-oh",
+                etymology: "From Latin 'Iulius' named after Julius Caesar, the Roman emperor",
+                englishConnection: "Related to English 'July' - both named after Julius Caesar. Originally called 'Quinctilis' (fifth month), renamed to honor Caesar after his death.",
+                examples: ["Julio es muy caluroso (July is very hot)", "En julio no hay clases (In July there are no classes)", "Vamos de vacaciones en julio (We go on vacation in July)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["July", "June", "August", "September"],
+                correctAnswer: 0
+            },
+            "agosto": {
+                meaning: "August",
+                pronunciation: "ah-GOHS-toh",
+                etymology: "From Latin 'Augustus' named after Emperor Augustus Caesar",
+                englishConnection: "Related to English 'August' - both named after Emperor Augustus Caesar. Originally called 'Sextilis' (sixth month), renamed to honor the first Roman emperor.",
+                examples: ["Agosto es el octavo mes (August is the eighth month)", "En agosto hace mucho calor (In August it's very hot)", "Las vacaciones de verano terminan en agosto (Summer vacation ends in August)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["August", "July", "September", "June"],
+                correctAnswer: 0
+            },
+            "el otoño": {
+                meaning: "The autumn, the fall",
+                pronunciation: "el oh-TOH-nyoh",
+                etymology: "From Latin 'autumnus' meaning the harvest season, time of maturity",
+                englishConnection: "Related to English 'autumn' - both from Latin meaning harvest time. English also uses 'fall' (Germanic origin) referring to leaves falling.",
+                examples: ["El otoño es muy colorido (Autumn is very colorful)", "En el otoño caen las hojas (In autumn the leaves fall)", "Me gusta el otoño por los colores (I like autumn for the colors)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The autumn, the fall", "The spring", "The summer", "The winter"],
+                correctAnswer: 0
+            },
+            "septiembre": {
+                meaning: "September",
+                pronunciation: "sehp-tee-EHM-breh",
+                etymology: "From Latin 'september' meaning seventh month (in the original Roman calendar)",
+                englishConnection: "Almost identical to English 'September' - both from Latin meaning 'seventh month' in the old Roman calendar that started with March.",
+                examples: ["Septiembre es el noveno mes (September is the ninth month)", "En septiembre empiezan las clases (In September classes start)", "El otoño comienza en septiembre (Autumn begins in September)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["September", "October", "August", "November"],
+                correctAnswer: 0
+            },
+            "octubre": {
+                meaning: "October",
+                pronunciation: "ohk-TOO-breh",
+                etymology: "From Latin 'october' meaning eighth month (in the original Roman calendar)",
+                englishConnection: "Almost identical to English 'October' - both from Latin meaning 'eighth month' in the old Roman calendar. Related to 'octopus' (eight arms) and 'octagon' (eight sides).",
+                examples: ["Octubre es mi mes favorito (October is my favorite month)", "En octubre celebramos Halloween (In October we celebrate Halloween)", "Las hojas cambian de color en octubre (Leaves change color in October)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["October", "September", "November", "December"],
+                correctAnswer: 0
+            },
+            "noviembre": {
+                meaning: "November",
+                pronunciation: "noh-bee-EHM-breh",
+                etymology: "From Latin 'november' meaning ninth month (in the original Roman calendar)",
+                englishConnection: "Almost identical to English 'November' - both from Latin meaning 'ninth month' in the old Roman calendar. Related to 'novice' (new person) and 'novel' (new story).",
+                examples: ["Noviembre es un mes frío (November is a cold month)", "En noviembre celebramos el Día de Acción de Gracias (In November we celebrate Thanksgiving)", "Mi cumpleaños es en noviembre (My birthday is in November)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["November", "October", "December", "September"],
+                correctAnswer: 0
+            },
+            // Weather and date expressions
+            "¿cuál es la fecha de hoy?": {
+                meaning: "What is today's date?",
+                pronunciation: "kwahl ehs lah FEH-chah deh oy",
+                etymology: "Cuál from Latin 'qualis' (which kind); Fecha from Latin 'facta' (made/done); Hoy from Latin 'hodie' (today)",
+                englishConnection: "Cuál relates to 'quality' (which kind). Fecha connects to 'fact' (something established). Hoy has no direct English cognate - literally 'which is the made-date of today?'",
+                examples: ["¿Cuál es la fecha de hoy? Es el cinco de mayo (What is today's date? It's May 5th)", "Siempre pregunto cuál es la fecha de hoy (I always ask what today's date is)", "¿Sabes cuál es la fecha de hoy? (Do you know what today's date is?)"],
+                wordType: "Question phrase (interrogative + verb + article + noun + preposition + adverb)",
+                quizOptions: ["What is today's date?", "What time is it?", "What day is it?", "What month is it?"],
+                correctAnswer: 0
+            },
+            "es el primero de octubre": {
+                meaning: "It's October 1st / It's the first of October",
+                pronunciation: "ehs el pree-MEH-roh deh ohk-TOO-breh",
+                etymology: "Es from Latin 'est' (is); Primero from Latin 'primarius' (first); Octubre from Latin 'october' (eighth month)",
+                englishConnection: "Es relates to 'is'. Primero connects to 'primary' and 'prime' (first). Octubre is almost identical to 'October' - literally 'it is the first of October'.",
+                examples: ["Hoy es el primero de octubre (Today is October 1st)", "Mi cumpleaños es el primero de octubre (My birthday is October 1st)", "¿Es el primero de octubre? (Is it October 1st?)"],
+                wordType: "Date expression (verb + article + ordinal + preposition + month)",
+                quizOptions: ["It's October 1st / It's the first of October", "It's November 1st", "It's September 1st", "It's December 1st"],
+                correctAnswer: 0
+            },
+            "es el dos de marzo": {
+                meaning: "It's March 2nd / It's the second of March",
+                pronunciation: "ehs el dohs deh MAHR-soh",
+                etymology: "Es from Latin 'est' (is); Dos from Latin 'duo' (two); Marzo from Latin 'Martius' (named after Mars)",
+                englishConnection: "Es relates to 'is'. Dos connects to 'duo' and 'double' (two). Marzo relates to 'March' - literally 'it is the two of March'.",
+                examples: ["Hoy es el dos de marzo (Today is March 2nd)", "El dos de marzo es mi aniversario (March 2nd is my anniversary)", "¿Es el dos de marzo tu cumpleaños? (Is March 2nd your birthday?)"],
+                wordType: "Date expression (verb + article + cardinal + preposition + month)",
+                quizOptions: ["It's March 2nd / It's the second of March", "It's April 2nd", "It's February 2nd", "It's May 2nd"],
+                correctAnswer: 0
+            },
+            "es el diez de noviembre": {
+                meaning: "It's November 10th / It's the tenth of November",
+                pronunciation: "ehs el dee-EHS deh noh-bee-EHM-breh",
+                etymology: "Es from Latin 'est' (is); Diez from Latin 'decem' (ten); Noviembre from Latin 'november' (ninth month)",
+                englishConnection: "Es relates to 'is'. Diez connects to 'decimal' and 'decade' (ten). Noviembre is almost identical to 'November' - literally 'it is the ten of November'.",
+                examples: ["Hoy es el diez de noviembre (Today is November 10th)", "El diez de noviembre es un día especial (November 10th is a special day)", "¿Es el diez de noviembre? (Is it November 10th?)"],
+                wordType: "Date expression (verb + article + cardinal + preposition + month)",
+                quizOptions: ["It's November 10th / It's the tenth of November", "It's December 10th", "It's October 10th", "It's September 10th"],
+                correctAnswer: 0
+            },
+            "¿qué tiempo hace?": {
+                meaning: "What's the weather like? / How's the weather?",
+                pronunciation: "keh tee-EHM-poh AH-seh",
+                etymology: "Qué from Latin 'quid' (what); Tiempo from Latin 'tempus' (time/weather); Hace from Latin 'facere' (to make/do)",
+                englishConnection: "Qué relates to 'question'. Tiempo connects to 'temporal' and 'temporary'. Hace relates to 'factory' (making) - literally 'what weather does it make?'",
+                examples: ["¿Qué tiempo hace hoy? (What's the weather like today?)", "Siempre pregunto qué tiempo hace (I always ask what the weather is like)", "¿Qué tiempo hace en tu ciudad? (What's the weather like in your city?)"],
+                wordType: "Question phrase (interrogative + noun + verb)",
+                quizOptions: ["What's the weather like? / How's the weather?", "What time is it?", "What's the date?", "What's the temperature?"],
+                correctAnswer: 0
+            },
+            "hace buen tiempo": {
+                meaning: "The weather is nice / It's nice weather",
+                pronunciation: "AH-seh bwehn tee-EHM-poh",
+                etymology: "Hace from Latin 'facere' (to make/do); Buen from Latin 'bonus' (good); Tiempo from Latin 'tempus' (time/weather)",
+                englishConnection: "Hace relates to 'factory' (making). Buen connects to 'bonus' and 'benefit' (good). Tiempo relates to 'temporal' - literally 'it makes good weather'.",
+                examples: ["Hoy hace buen tiempo (Today the weather is nice)", "Siempre hace buen tiempo aquí (The weather is always nice here)", "¿Hace buen tiempo? (Is the weather nice?)"],
+                wordType: "Weather expression (verb + adjective + noun)",
+                quizOptions: ["The weather is nice / It's nice weather", "The weather is bad", "It's very hot", "It's very cold"],
+                correctAnswer: 0
+            },
+            "hace mal tiempo": {
+                meaning: "The weather is bad / It's bad weather",
+                pronunciation: "AH-seh mahl tee-EHM-poh",
+                etymology: "Hace from Latin 'facere' (to make/do); Mal from Latin 'malus' (bad); Tiempo from Latin 'tempus' (time/weather)",
+                englishConnection: "Hace relates to 'factory' (making). Mal connects to 'malicious' and 'malady' (bad). Tiempo relates to 'temporal' - literally 'it makes bad weather'.",
+                examples: ["Hoy hace mal tiempo (Today the weather is bad)", "Siempre hace mal tiempo en invierno (The weather is always bad in winter)", "¿Hace mal tiempo? (Is the weather bad?)"],
+                wordType: "Weather expression (verb + adjective + noun)",
+                quizOptions: ["The weather is bad / It's bad weather", "The weather is nice", "It's very sunny", "It's very windy"],
+                correctAnswer: 0
+            },
+            "hace (mucho) calor": {
+                meaning: "It's (very) hot / It's (very) warm",
+                pronunciation: "AH-seh (MOO-choh) kah-LOHR",
+                etymology: "Hace from Latin 'facere' (to make/do); Mucho from Latin 'multus' (much); Calor from Latin 'calor' (heat)",
+                englishConnection: "Hace relates to 'factory' (making). Mucho connects to 'multiple' and 'much'. Calor relates to 'calorie' and 'calorific' - literally 'it makes (much) heat'.",
+                examples: ["Hace mucho calor hoy (It's very hot today)", "En verano hace calor (In summer it's hot)", "¿Hace calor? (Is it hot?)"],
+                wordType: "Weather expression (verb + optional intensifier + noun)",
+                quizOptions: ["It's (very) hot / It's (very) warm", "It's (very) cold", "It's (very) windy", "It's (very) cloudy"],
+                correctAnswer: 0
+            },
+            "hace (mucho) frío": {
+                meaning: "It's (very) cold",
+                pronunciation: "AH-seh (MOO-choh) FREE-oh",
+                etymology: "Hace from Latin 'facere' (to make/do); Mucho from Latin 'multus' (much); Frío from Latin 'frigidus' (cold)",
+                englishConnection: "Hace relates to 'factory' (making). Mucho connects to 'multiple'. Frío relates to 'frigid' and 'refrigerator' - literally 'it makes (much) cold'.",
+                examples: ["Hace mucho frío hoy (It's very cold today)", "En invierno hace frío (In winter it's cold)", "¿Hace frío? (Is it cold?)"],
+                wordType: "Weather expression (verb + optional intensifier + noun)",
+                quizOptions: ["It's (very) cold", "It's (very) hot", "It's (very) sunny", "It's (very) rainy"],
+                correctAnswer: 0
+            },
+            "llueve": {
+                meaning: "It's raining / It rains",
+                pronunciation: "YWEH-beh",
+                etymology: "From Latin 'pluere' meaning to rain",
+                englishConnection: "Related to English 'pluvial' (relating to rain) and appears in 'pluviometer' (rain gauge). Both from Latin meaning rain.",
+                examples: ["Hoy llueve mucho (Today it's raining a lot)", "Siempre llueve en abril (It always rains in April)", "¿Llueve? (Is it raining?)"],
+                wordType: "Verb (3rd person singular, impersonal)",
+                quizOptions: ["It's raining / It rains", "It's snowing", "It's sunny", "It's windy"],
+                correctAnswer: 0
+            },
+            "nieva": {
+                meaning: "It's snowing / It snows",
+                pronunciation: "nee-EH-bah",
+                etymology: "From Latin 'ningere' meaning to snow, related to 'nix/nivis' (snow)",
+                englishConnection: "Related to English 'niveous' (snowy) and appears in scientific terms. Both from Latin meaning snow or snowy.",
+                examples: ["Hoy nieva mucho (Today it's snowing a lot)", "En invierno nieva (In winter it snows)", "¿Nieva? (Is it snowing?)"],
+                wordType: "Verb (3rd person singular, impersonal)",
+                quizOptions: ["It's snowing / It snows", "It's raining", "It's hailing", "It's sleeting"],
+                correctAnswer: 0
+            },
+            "está nevando": {
+                meaning: "It's snowing (right now)",
+                pronunciation: "ehs-TAH neh-BAHN-doh",
+                etymology: "Está from Latin 'stare' (to be/stand); Nevando from Latin 'ningere' (to snow) + gerund ending",
+                englishConnection: "Está relates to 'state' and 'status'. Nevando connects to 'niveous' (snowy) - literally 'it is in the state of snowing'.",
+                examples: ["Está nevando afuera (It's snowing outside)", "¿Está nevando? (Is it snowing?)", "Está nevando mucho (It's snowing a lot)"],
+                wordType: "Progressive weather expression (auxiliary verb + gerund)",
+                quizOptions: ["It's snowing (right now)", "It's raining (right now)", "It's hailing (right now)", "It's sleeting (right now)"],
+                correctAnswer: 0
+            },
+            "está nublado": {
+                meaning: "It's cloudy",
+                pronunciation: "ehs-TAH noo-BLAH-doh",
+                etymology: "Está from Latin 'stare' (to be/stand); Nublado from Latin 'nebula' (cloud, mist)",
+                englishConnection: "Está relates to 'state'. Nublado connects to 'nebula' (cloud of gas in space) and 'nebulous' (cloudy, unclear) - literally 'it is in a cloudy state'.",
+                examples: ["Hoy está nublado (Today it's cloudy)", "El cielo está nublado (The sky is cloudy)", "¿Está nublado? (Is it cloudy?)"],
+                wordType: "Weather expression (auxiliary verb + past participle)",
+                quizOptions: ["It's cloudy", "It's sunny", "It's clear", "It's foggy"],
+                correctAnswer: 0
+            },
+            "está muy nublado": {
+                meaning: "It's very cloudy / It's overcast",
+                pronunciation: "ehs-TAH mwee noo-BLAH-doh",
+                etymology: "Está from Latin 'stare' (to be/stand); Muy from Latin 'multum' (much); Nublado from Latin 'nebula' (cloud)",
+                englishConnection: "Está relates to 'state'. Muy connects to 'multiple' (very much). Nublado relates to 'nebula' - literally 'it is very much in a cloudy state'.",
+                examples: ["Hoy está muy nublado (Today it's very cloudy)", "El cielo está muy nublado (The sky is very overcast)", "¿Está muy nublado? (Is it very cloudy?)"],
+                wordType: "Weather expression (auxiliary verb + intensifier + past participle)",
+                quizOptions: ["It's very cloudy / It's overcast", "It's very sunny", "It's very clear", "It's very foggy"],
+                correctAnswer: 0
+            },
+            "hace fresco": {
+                meaning: "It's cool / It's fresh",
+                pronunciation: "AH-seh FREHS-koh",
+                etymology: "Hace from Latin 'facere' (to make/do); Fresco from Germanic 'frisk' meaning fresh, cool",
+                englishConnection: "Hace relates to 'factory' (making). Fresco is almost identical to English 'fresh' - literally 'it makes fresh/cool weather'.",
+                examples: ["Hace fresco esta mañana (It's cool this morning)", "En otoño hace fresco (In autumn it's cool)", "¿Hace fresco? (Is it cool?)"],
+                wordType: "Weather expression (verb + adjective)",
+                quizOptions: ["It's cool / It's fresh", "It's hot", "It's cold", "It's warm"],
+                correctAnswer: 0
+            },
+            "hace sol": {
+                meaning: "It's sunny / The sun is shining",
+                pronunciation: "AH-seh sohl",
+                etymology: "Hace from Latin 'facere' (to make/do); Sol from Latin 'sol' (sun)",
+                englishConnection: "Hace relates to 'factory' (making). Sol relates to 'solar', 'solarium', and 'solstice' - literally 'it makes sun'.",
+                examples: ["Hace sol hoy (It's sunny today)", "Siempre hace sol aquí (It's always sunny here)", "¿Hace sol? (Is it sunny?)"],
+                wordType: "Weather expression (verb + noun)",
+                quizOptions: ["It's sunny / The sun is shining", "It's cloudy", "It's rainy", "It's snowy"],
+                correctAnswer: 0
+            },
+            "hace mucho sol": {
+                meaning: "It's very sunny / It's really sunny",
+                pronunciation: "AH-seh MOO-choh sohl",
+                etymology: "Hace from Latin 'facere' (to make/do); Mucho from Latin 'multus' (much); Sol from Latin 'sol' (sun)",
+                englishConnection: "Hace relates to 'factory' (making). Mucho connects to 'multiple'. Sol relates to 'solar' - literally 'it makes much sun'.",
+                examples: ["Hace mucho sol hoy (It's very sunny today)", "En verano hace mucho sol (In summer it's very sunny)", "¿Hace mucho sol? (Is it very sunny?)"],
+                wordType: "Weather expression (verb + intensifier + noun)",
+                quizOptions: ["It's very sunny / It's really sunny", "It's very cloudy", "It's very rainy", "It's very windy"],
+                correctAnswer: 0
+            },
+            "hace viento": {
+                meaning: "It's windy",
+                pronunciation: "AH-seh bee-EHN-toh",
+                etymology: "Hace from Latin 'facere' (to make/do); Viento from Latin 'ventus' (wind)",
+                englishConnection: "Hace relates to 'factory' (making). Viento relates to 'ventilation', 'ventilate', and 'vent' - literally 'it makes wind'.",
+                examples: ["Hace viento hoy (It's windy today)", "Siempre hace viento en la playa (It's always windy at the beach)", "¿Hace viento? (Is it windy?)"],
+                wordType: "Weather expression (verb + noun)",
+                quizOptions: ["It's windy", "It's calm", "It's still", "It's breezy"],
+                correctAnswer: 0
+            },
+            "hace mucho viento": {
+                meaning: "It's very windy / It's really windy",
+                pronunciation: "AH-seh MOO-choh bee-EHN-toh",
+                etymology: "Hace from Latin 'facere' (to make/do); Mucho from Latin 'multus' (much); Viento from Latin 'ventus' (wind)",
+                englishConnection: "Hace relates to 'factory' (making). Mucho connects to 'multiple'. Viento relates to 'ventilation' - literally 'it makes much wind'.",
+                examples: ["Hace mucho viento hoy (It's very windy today)", "En la montaña hace mucho viento (In the mountains it's very windy)", "¿Hace mucho viento? (Is it very windy?)"],
+                wordType: "Weather expression (verb + intensifier + noun)",
+                quizOptions: ["It's very windy / It's really windy", "It's very calm", "It's very hot", "It's very cold"],
+                correctAnswer: 0
+            },
+            "está lloviendo": {
+                meaning: "It's raining (right now)",
+                pronunciation: "ehs-TAH yoh-bee-EHN-doh",
+                etymology: "Está from Latin 'stare' (to be/stand); Lloviendo from Latin 'pluere' (to rain) + gerund ending",
+                englishConnection: "Está relates to 'state' and 'status'. Lloviendo connects to 'pluvial' (relating to rain) - literally 'it is in the state of raining'.",
+                examples: ["Está lloviendo afuera (It's raining outside)", "¿Está lloviendo? (Is it raining?)", "Está lloviendo mucho (It's raining a lot)"],
+                wordType: "Progressive weather expression (auxiliary verb + gerund)",
+                quizOptions: ["It's raining (right now)", "It's snowing (right now)", "It's hailing (right now)", "It's drizzling (right now)"],
+                correctAnswer: 0
+            },
+            // Additional vocabulary
+            "fotos": {
+                meaning: "Photos, pictures",
+                pronunciation: "FOH-tohs",
+                etymology: "From Greek 'photos' meaning light",
+                englishConnection: "Related to English 'photograph', 'photon', and 'photogenic' - all from Greek meaning light or light-writing.",
+                examples: ["Saco muchas fotos en mis vacaciones (I take many photos on my vacations)", "¿Tienes fotos de la fiesta? (Do you have photos from the party?)", "Las fotos están en mi teléfono (The photos are on my phone)"],
+                wordType: "Noun (feminine plural)",
+                quizOptions: ["Photos, pictures", "Videos", "Books", "Letters"],
+                correctAnswer: 0
+            },
+            "televisión": {
+                meaning: "Television, TV",
+                pronunciation: "teh-leh-bee-see-OHN",
+                etymology: "From Greek 'tele' (far) + Latin 'visio' (sight) - literally 'far sight'",
+                englishConnection: "Almost identical to English 'television' - both meaning 'distant vision' or seeing things from far away through technology.",
+                examples: ["Veo televisión por la noche (I watch television at night)", "La televisión está rota (The television is broken)", "¿Qué hay en la televisión? (What's on television?)"],
+                wordType: "Noun (feminine)",
+                quizOptions: ["Television, TV", "Radio", "Computer", "Phone"],
+                correctAnswer: 0
+            },
+            "tablas de windsurf": {
+                meaning: "Windsurfing boards",
+                pronunciation: "TAH-blahs deh WEEN-soor",
+                etymology: "Tablas from Latin 'tabula' (board/plank); Windsurf from English 'wind' + 'surf'",
+                englishConnection: "Tablas relates to 'table' and 'tablet' (flat surfaces). Windsurf is borrowed directly from English - literally 'boards for wind-surfing'.",
+                examples: ["Alquilamos tablas de windsurf (We rented windsurfing boards)", "Las tablas de windsurf son caras (Windsurfing boards are expensive)", "¿Dónde están las tablas de windsurf? (Where are the windsurfing boards?)"],
+                wordType: "Noun phrase (feminine plural)",
+                quizOptions: ["Windsurfing boards", "Surfboards", "Sailboats", "Kayaks"],
+                correctAnswer: 0
+            },
+            "maletas": {
+                meaning: "Suitcases, luggage",
+                pronunciation: "mah-LEH-tahs",
+                etymology: "From French 'mallette' meaning small bag or case",
+                englishConnection: "Related to English 'mallet' (small hammer) - originally small bags. Both from French meaning small portable containers.",
+                examples: ["Mis maletas son muy pesadas (My suitcases are very heavy)", "¿Dónde están las maletas? (Where are the suitcases?)", "Necesito hacer las maletas (I need to pack the suitcases)"],
+                wordType: "Noun (feminine plural)",
+                quizOptions: ["Suitcases, luggage", "Backpacks", "Purses", "Boxes"],
+                correctAnswer: 0
+            },
+            "sombrero": {
+                meaning: "Hat",
+                pronunciation: "sohm-BREH-roh",
+                etymology: "From 'sombra' (shade/shadow) + suffix -ero (maker of), literally 'shade-maker'",
+                englishConnection: "Related to English 'sombre' (dark, shadowy) and 'somber' - literally 'something that makes shade' for your head.",
+                examples: ["Mi sombrero es muy grande (My hat is very big)", "Necesito un sombrero para el sol (I need a hat for the sun)", "¿Dónde está mi sombrero? (Where is my hat?)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["Hat", "Shirt", "Shoes", "Jacket"],
+                correctAnswer: 0
+            },
+            "llave": {
+                meaning: "Key",
+                pronunciation: "YAH-beh",
+                etymology: "From Latin 'clavis' meaning key",
+                englishConnection: "Related to English 'clef' (musical key symbol), 'clavicle' (collar bone, shaped like a key), and appears in 'conclave' (locked together). All from Latin meaning key or to lock.",
+                examples: ["¿Dónde está mi llave? (Where is my key?)", "La llave del carro está perdida (The car key is lost)", "Necesito una llave nueva (I need a new key)"],
+                wordType: "Noun (feminine)",
+                quizOptions: ["Key", "Lock", "Door", "Handle"],
+                correctAnswer: 0
+            },
+            "botones": {
+                meaning: "Buttons, bellhop",
+                pronunciation: "boh-TOH-nehs",
+                etymology: "From 'botón' (button) - can mean buttons on clothes or a hotel bellhop (named after uniform buttons)",
+                englishConnection: "Related to English 'button' - either clothing fasteners or a hotel employee named after the distinctive buttons on their uniform.",
+                examples: ["Los botones de mi camisa están rotos (The buttons on my shirt are broken)", "El botones llevó mis maletas (The bellhop carried my suitcases)", "¿Dónde están los botones? (Where are the buttons?)"],
+                wordType: "Noun (masculine plural)",
+                quizOptions: ["Buttons, bellhop", "Zippers", "Pockets", "Sleeves"],
+                correctAnswer: 0
+            },
+            "ustedes": {
+                meaning: "You all, you (plural/formal)",
+                pronunciation: "oos-TEH-dehs",
+                etymology: "From 'vuestras mercedes' (your mercies/graces) - originally a very formal way to address people",
+                englishConnection: "No direct English equivalent - English lost the distinction between singular and plural 'you'. Originally meant 'your graces' as a formal address.",
+                examples: ["¿Cómo están ustedes? (How are you all?)", "Ustedes son muy amables (You all are very kind)", "¿De dónde son ustedes? (Where are you all from?)"],
+                wordType: "Pronoun (plural/formal you)",
+                quizOptions: ["You all, you (plural/formal)", "We", "They", "I"],
+                correctAnswer: 0
+            },
+            "perdonar": {
+                meaning: "To forgive, to pardon, to excuse",
+                pronunciation: "pehr-doh-NAHR",
+                etymology: "From Latin 'perdonare' meaning to give completely, to forgive",
+                englishConnection: "Related to English 'pardon' and 'pardonable' - both from Latin meaning to give forgiveness or excuse an offense.",
+                examples: ["¿Puedes perdonarme? (Can you forgive me?)", "Es difícil perdonar (It's difficult to forgive)", "Voy a perdonar su error (I'm going to pardon his mistake)"],
+                wordType: "Verb (infinitive)",
+                quizOptions: ["To forgive, to pardon, to excuse", "To blame", "To punish", "To remember"],
+                correctAnswer: 0
+            },
+            "no me perdona": {
+                meaning: "He/She doesn't forgive me",
+                pronunciation: "noh meh pehr-DOH-nah",
+                etymology: "No (not) + me (me) + perdona from Latin 'perdonare' (to forgive)",
+                englishConnection: "No relates to English 'no'. Me is identical. Perdona relates to 'pardon' - literally 'not me forgives' or 'doesn't forgive me'.",
+                examples: ["Mi hermana no me perdona (My sister doesn't forgive me)", "Él no me perdona el error (He doesn't forgive me for the mistake)", "¿Por qué no me perdona? (Why doesn't he/she forgive me?)"],
+                wordType: "Negative sentence (adverb + pronoun + verb)",
+                quizOptions: ["He/She doesn't forgive me", "He/She forgives me", "I don't forgive him/her", "We forgive each other"],
+                correctAnswer: 0
+            },
+            "me": {
+                meaning: "Me (direct/indirect object pronoun)",
+                pronunciation: "meh",
+                etymology: "From Latin 'me' meaning me",
+                englishConnection: "Identical to English 'me' - both from Latin. Used as both direct object (sees me) and indirect object (gives me).",
+                examples: ["¿Me ayudas? (Will you help me?)", "Me gusta la pizza (I like pizza - literally 'pizza pleases me')", "Él me ve (He sees me)"],
+                wordType: "Pronoun (object)",
+                quizOptions: ["Me (direct/indirect object pronoun)", "You", "Him/Her", "Us"],
+                correctAnswer: 0
+            },
+            "te": {
+                meaning: "You (direct/indirect object pronoun, informal)",
+                pronunciation: "teh",
+                etymology: "From Latin 'te' meaning you (object form)",
+                englishConnection: "Related to archaic English 'thee' - both from Latin meaning 'you' as the object of a verb or preposition.",
+                examples: ["Te quiero (I love you)", "¿Te gusta? (Do you like it? - literally 'does it please you?')", "Te veo mañana (I'll see you tomorrow)"],
+                wordType: "Pronoun (object, informal)",
+                quizOptions: ["You (direct/indirect object pronoun, informal)", "Me", "Him/Her", "Us"],
+                correctAnswer: 0
+            },
+            "lo": {
+                meaning: "Him, it (masculine direct object pronoun)",
+                pronunciation: "loh",
+                etymology: "From Latin 'illum' meaning him, that one (masculine)",
+                englishConnection: "No direct English equivalent - English doesn't distinguish gender in pronouns like 'it'. Used for masculine people and things as direct object.",
+                examples: ["Lo veo (I see him/it)", "¿Lo tienes? (Do you have it?)", "Lo compré ayer (I bought it yesterday)"],
+                wordType: "Pronoun (masculine direct object)",
+                quizOptions: ["Him, it (masculine direct object pronoun)", "Her, it (feminine)", "You", "Me"],
+                correctAnswer: 0
+            },
+            "la": {
+                meaning: "Her, it (feminine direct object pronoun), the (feminine article)",
+                pronunciation: "lah",
+                etymology: "From Latin 'illam' (her, that one feminine) and 'illa' (the feminine)",
+                englishConnection: "No direct English equivalent for the pronoun - English doesn't distinguish gender in 'it'. As article, similar to English 'the' but shows feminine gender.",
+                examples: ["La veo (I see her/it)", "¿La tienes? (Do you have it/her?)", "La casa (The house)", "La compré (I bought it)"],
+                wordType: "Pronoun (feminine direct object) / Article (feminine)",
+                quizOptions: ["Her, it (feminine direct object pronoun), the (feminine article)", "Him, it (masculine)", "You", "Me"],
+                correctAnswer: 0
+            },
+            "nos": {
+                meaning: "Us (direct/indirect object pronoun)",
+                pronunciation: "nohs",
+                etymology: "From Latin 'nos' meaning us, we",
+                englishConnection: "Related to English 'us' through Indo-European roots - both meaning the object form of 'we'. Used for both direct and indirect objects.",
+                examples: ["¿Nos ayudas? (Will you help us?)", "Nos gusta viajar (We like to travel - literally 'traveling pleases us')", "Él nos ve (He sees us)"],
+                wordType: "Pronoun (object, plural)",
+                quizOptions: ["Us (direct/indirect object pronoun)", "You all", "Them", "Me"],
+                correctAnswer: 0
+            },
+            "los": {
+                meaning: "Them (masculine direct object pronoun), the (masculine plural article)",
+                pronunciation: "lohs",
+                etymology: "From Latin 'illos' meaning them (masculine), those ones",
+                englishConnection: "No direct English equivalent for the pronoun - English 'them' doesn't show gender. As article, similar to English 'the' but shows masculine plural.",
+                examples: ["Los veo (I see them)", "¿Los tienes? (Do you have them?)", "Los libros (The books)", "Los compré (I bought them)"],
+                wordType: "Pronoun (masculine plural direct object) / Article (masculine plural)",
+                quizOptions: ["Them (masculine direct object pronoun), the (masculine plural article)", "Them (feminine)", "You all", "Us"],
+                correctAnswer: 0
+            },
+            "las": {
+                meaning: "Them (feminine direct object pronoun), the (feminine plural article)",
+                pronunciation: "lahs",
+                etymology: "From Latin 'illas' meaning them (feminine), those ones",
+                englishConnection: "No direct English equivalent for the pronoun - English 'them' doesn't show gender. As article, similar to English 'the' but shows feminine plural.",
+                examples: ["Las veo (I see them)", "¿Las tienes? (Do you have them?)", "Las casas (The houses)", "Las compré (I bought them)"],
+                wordType: "Pronoun (feminine plural direct object) / Article (feminine plural)",
+                quizOptions: ["Them (feminine direct object pronoun), the (feminine plural article)", "Them (masculine)", "You all", "Us"],
+                correctAnswer: 0
+            },
+            // Time and date vocabulary
+            "el año": {
+                meaning: "The year",
+                pronunciation: "el AH-nyoh",
+                etymology: "From Latin 'annus' meaning year, cycle of seasons",
+                englishConnection: "Related to English 'annual', 'anniversary', and 'annuity' - all from Latin meaning yearly or relating to a year's cycle.",
+                examples: ["¿En qué año naciste? (What year were you born?)", "Este año voy a España (This year I'm going to Spain)", "El año pasado fue difícil (Last year was difficult)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The year", "The month", "The day", "The week"],
+                correctAnswer: 0
+            },
+            "¿cuál es la fecha (de hoy)?": {
+                meaning: "What is the date (today)?",
+                pronunciation: "kwahl ehs lah FEH-chah (deh oy)",
+                etymology: "Cuál from Latin 'qualis' (which kind); Fecha from Latin 'facta' (made/done); Hoy from Latin 'hodie' (today)",
+                englishConnection: "Cuál relates to 'quality' (which kind). Fecha connects to 'fact' (something made/established). Hoy has no direct English cognate - literally 'which is the made-date of today?'",
+                examples: ["¿Cuál es la fecha de hoy? (What is today's date?)", "¿Cuál es la fecha de tu cumpleaños? (What is the date of your birthday?)", "No sé cuál es la fecha (I don't know what the date is)"],
+                wordType: "Question phrase (interrogative + verb + article + noun)",
+                quizOptions: ["What is the date (today)?", "What time is it?", "What day is it?", "What month is it?"],
+                correctAnswer: 0
+            },
+            "la estación": {
+                meaning: "The season, the station",
+                pronunciation: "lah ehs-tah-see-OHN",
+                etymology: "From Latin 'statio' meaning a standing place, position, or time period",
+                englishConnection: "Related to English 'station' (standing place) and 'stationary' (staying in position). In Spanish, it means both train station and seasons of the year.",
+                examples: ["Mi estación favorita es el otoño (My favorite season is autumn)", "La estación de tren está cerrada (The train station is closed)", "¿Cuál es tu estación preferida? (What is your preferred season?)"],
+                wordType: "Noun (feminine)",
+                quizOptions: ["The season, the station", "The weather", "The temperature", "The climate"],
+                correctAnswer: 0
+            },
+            "el mes": {
+                meaning: "The month",
+                pronunciation: "el mehs",
+                etymology: "From Latin 'mensis' meaning month, related to lunar cycles",
+                englishConnection: "Related to English 'menstrual' and 'semester' (six months) - all from Latin relating to monthly cycles and measurements of time.",
+                examples: ["¿En qué mes es tu cumpleaños? (In what month is your birthday?)", "Este mes tengo mucho trabajo (This month I have a lot of work)", "El mes pasado llovió mucho (Last month it rained a lot)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The month", "The year", "The week", "The day"],
+                correctAnswer: 0
+            },
+            "ahora mismo": {
+                meaning: "Right now, at this very moment",
+                pronunciation: "ah-OH-rah MEES-moh",
+                etymology: "Ahora from Latin 'hac hora' (at this hour); Mismo from Latin 'metipsimus' (the very same)",
+                englishConnection: "Ahora relates to 'hour' (this hour). Mismo has no direct English cognate but emphasizes 'the very same' - literally 'at this very same hour'.",
+                examples: ["Necesito ayuda ahora mismo (I need help right now)", "Voy ahora mismo (I'm going right now)", "¿Puedes venir ahora mismo? (Can you come right now?)"],
+                wordType: "Adverbial phrase (adverb + intensifier)",
+                quizOptions: ["Right now, at this very moment", "Later", "Yesterday", "Tomorrow"],
+                correctAnswer: 0
+            },
+            "todavía": {
+                meaning: "Still, yet, even now",
+                pronunciation: "toh-dah-BEE-ah",
+                etymology: "From Latin 'tota via' meaning 'all the way' or 'the whole way through'",
+                englishConnection: "No direct English cognate, but the concept of 'all the way through time' gives us 'still continuing' or 'yet happening' - expressing ongoing action or state.",
+                examples: ["Todavía estoy estudiando (I'm still studying)", "¿Todavía vives aquí? (Do you still live here?)", "Todavía no he terminado (I haven't finished yet)"],
+                wordType: "Adverb",
+                quizOptions: ["Still, yet, even now", "Never", "Always", "Sometimes"],
+                correctAnswer: 0
+            },
+            // Hotel vocabulary
+            "el ascensor": {
+                meaning: "The elevator",
+                pronunciation: "el ah-sehn-SOHR",
+                etymology: "From Latin 'ascendere' meaning to climb up or ascend",
+                englishConnection: "Related to English 'ascend', 'ascension', and 'ascendant' - all from Latin meaning to go up or climb.",
+                examples: ["El ascensor está roto (The elevator is broken)", "Toma el ascensor al quinto piso (Take the elevator to the fifth floor)", "¿Dónde está el ascensor? (Where is the elevator?)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The elevator", "The stairs", "The escalator", "The hallway"],
+                correctAnswer: 0
+            },
+            "el botones": {
+                meaning: "The bellhop/bellboy (male)",
+                pronunciation: "el boh-TOH-nehs",
+                etymology: "From 'botón' (button) - originally referring to the buttons on their uniform",
+                englishConnection: "From 'button' - bellhops were named after the distinctive buttons on their uniforms. English 'bellhop' comes from 'bell' + 'hop' (jumping to answer the bell).",
+                examples: ["El botones llevó mis maletas (The bellhop carried my suitcases)", "Llama al botones para ayuda (Call the bellhop for help)", "El botones conoce bien el hotel (The bellhop knows the hotel well)"],
+                wordType: "Noun (masculine, same form for singular/plural)",
+                quizOptions: ["The bellhop/bellboy (male)", "The receptionist", "The manager", "The security guard"],
+                correctAnswer: 0
+            },
+            "la botones": {
+                meaning: "The bellhop/bellgirl (female)",
+                pronunciation: "lah boh-TOH-nehs",
+                etymology: "From 'botón' (button) - originally referring to the buttons on their uniform",
+                englishConnection: "From 'button' - bellhops were named after the distinctive buttons on their uniforms. The feminine article 'la' indicates a female bellhop.",
+                examples: ["La botones me ayudó con el equipaje (The bellhop helped me with the luggage)", "La botones es muy amable (The bellhop is very kind)", "Pregúntale a la botones (Ask the bellhop)"],
+                wordType: "Noun (feminine, same form for singular/plural)",
+                quizOptions: ["The bellhop/bellgirl (female)", "The receptionist", "The housekeeper", "The concierge"],
+                correctAnswer: 0
+            },
+            "el empleado": {
+                meaning: "The employee (male)",
+                pronunciation: "el ehm-pleh-AH-doh",
+                etymology: "From Latin 'implicare' meaning to involve or engage, through 'emplear' (to employ)",
+                englishConnection: "Related to English 'employ', 'employee', and 'employment' - all from Latin meaning to involve someone in work.",
+                examples: ["El empleado del hotel es muy profesional (The hotel employee is very professional)", "Habla con el empleado de recepción (Talk to the reception employee)", "El empleado me dio información (The employee gave me information)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The employee (male)", "The customer", "The manager", "The owner"],
+                correctAnswer: 0
+            },
+            "la empleada": {
+                meaning: "The employee (female)",
+                pronunciation: "lah ehm-pleh-AH-dah",
+                etymology: "From Latin 'implicare' meaning to involve or engage, through 'emplear' (to employ)",
+                englishConnection: "Related to English 'employ' and 'employee' - the feminine form of employee, indicating a female worker.",
+                examples: ["La empleada de limpieza es muy eficiente (The cleaning employee is very efficient)", "La empleada me ayudó con la reservación (The employee helped me with the reservation)", "Pregúntale a la empleada (Ask the employee)"],
+                wordType: "Noun (feminine)",
+                quizOptions: ["The employee (female)", "The customer", "The manager", "The guest"],
+                correctAnswer: 0
+            },
+            "la habitación individual": {
+                meaning: "The single room",
+                pronunciation: "lah ah-bee-tah-see-OHN een-dee-bee-DWAHL",
+                etymology: "Habitación from Latin 'habitare' (to dwell); Individual from Latin 'individuus' (indivisible, single)",
+                englishConnection: "Habitación relates to 'habitat' and 'habitation' (dwelling place). Individual is almost identical to English 'individual' - literally 'single dwelling room'.",
+                examples: ["Reservé una habitación individual (I reserved a single room)", "¿Tienen habitaciones individuales disponibles? (Do you have single rooms available?)", "La habitación individual es más barata (The single room is cheaper)"],
+                wordType: "Noun phrase (article + noun + adjective)",
+                quizOptions: ["The single room", "The double room", "The suite", "The bathroom"],
+                correctAnswer: 0
+            },
+            "la habitación doble": {
+                meaning: "The double room",
+                pronunciation: "lah ah-bee-tah-see-OHN DOH-bleh",
+                etymology: "Habitación from Latin 'habitare' (to dwell); Doble from Latin 'duplus' (double, twofold)",
+                englishConnection: "Habitación relates to 'habitat'. Doble is almost identical to English 'double' - literally 'double dwelling room' or room for two people.",
+                examples: ["Necesitamos una habitación doble (We need a double room)", "La habitación doble tiene dos camas (The double room has two beds)", "¿Cuánto cuesta la habitación doble? (How much does the double room cost?)"],
+                wordType: "Noun phrase (article + noun + adjective)",
+                quizOptions: ["The double room", "The single room", "The triple room", "The suite"],
+                correctAnswer: 0
+            },
+            "el hotel": {
+                meaning: "The hotel",
+                pronunciation: "el oh-TEHL",
+                etymology: "From French 'hôtel', originally meaning a large private residence, from Latin 'hospitale' (guest house)",
+                englishConnection: "Almost identical to English 'hotel' - both from French meaning a place that provides lodging and usually meals for travelers.",
+                examples: ["El hotel está cerca del aeropuerto (The hotel is near the airport)", "¿Cómo se llama tu hotel? (What's the name of your hotel?)", "El hotel tiene piscina (The hotel has a pool)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The hotel", "The restaurant", "The hospital", "The hostel"],
+                correctAnswer: 0
+            },
+            "el huésped": {
+                meaning: "The guest (male)",
+                pronunciation: "el WEHS-pehd",
+                etymology: "From Latin 'hospes' meaning host or guest - the same root as 'hospital' and 'hospitality'",
+                englishConnection: "Related to English 'host', 'hospital', 'hospitality', and 'hospice' - all from Latin meaning one who receives or is received as a guest.",
+                examples: ["El huésped llegó tarde (The guest arrived late)", "Todos los huéspedes están satisfechos (All the guests are satisfied)", "El huésped pidió toallas extra (The guest asked for extra towels)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The guest (male)", "The employee", "The manager", "The owner"],
+                correctAnswer: 0
+            },
+            "la huésped": {
+                meaning: "The guest (female)",
+                pronunciation: "lah WEHS-pehd",
+                etymology: "From Latin 'hospes' meaning host or guest - the same root as 'hospital' and 'hospitality'",
+                englishConnection: "Related to English 'host', 'hospital', and 'hospitality' - the feminine form indicating a female guest or visitor.",
+                examples: ["La huésped se quejó del ruido (The guest complained about the noise)", "La huésped necesita ayuda (The guest needs help)", "¿Dónde está la huésped de la habitación 205? (Where is the guest from room 205?)"],
+                wordType: "Noun (feminine)",
+                quizOptions: ["The guest (female)", "The employee", "The manager", "The receptionist"],
+                correctAnswer: 0
+            },
+            "la llave": {
+                meaning: "The key",
+                pronunciation: "lah YAH-beh",
+                etymology: "From Latin 'clavis' meaning key",
+                englishConnection: "Related to English 'clef' (musical key symbol), 'clavicle' (collar bone, shaped like a key), and appears in 'conclave' (locked together). All from Latin meaning key or to lock.",
+                examples: ["¿Dónde está mi llave? (Where is my key?)", "La llave de la habitación está en recepción (The room key is at reception)", "Perdí la llave del hotel (I lost the hotel key)"],
+                wordType: "Noun (feminine)",
+                quizOptions: ["The key", "The lock", "The door", "The card"],
+                correctAnswer: 0
+            },
+            "el piso": {
+                meaning: "The floor (level of building)",
+                pronunciation: "el PEE-soh",
+                etymology: "From Latin 'pavimentum' through evolution, meaning floor or pavement",
+                englishConnection: "No direct English cognate, but the concept is universal. English uses 'floor' (Germanic origin) while Spanish uses this Latin-derived term for building levels.",
+                examples: ["Mi habitación está en el tercer piso (My room is on the third floor)", "¿En qué piso está el restaurante? (On what floor is the restaurant?)", "El ascensor va hasta el décimo piso (The elevator goes up to the tenth floor)"],
+                wordType: "Noun (masculine)",
+                quizOptions: ["The floor (level of building)", "The ceiling", "The wall", "The stairs"],
+                correctAnswer: 0
+            },
+            "la planta baja": {
+                meaning: "The ground floor, the first floor",
+                pronunciation: "lah PLAHN-tah BAH-hah",
+                etymology: "Planta from Latin 'planta' (sole of foot, foundation); Baja from Latin 'bassus' (low, short)",
+                englishConnection: "Planta relates to 'plant' (something that sits on the ground). Baja connects to 'base' and 'bass' (low) - literally 'low foundation level'.",
+                examples: ["La recepción está en la planta baja (Reception is on the ground floor)", "El restaurante está en la planta baja (The restaurant is on the ground floor)", "¿Dónde está la planta baja? (Where is the ground floor?)"],
+                wordType: "Noun phrase (article + noun + adjective)",
+                quizOptions: ["The ground floor, the first floor", "The second floor", "The top floor", "The basement"],
+                correctAnswer: 0
+            }
+        };
+
+        // Combine databases
+        const fullDatabase = {...spanishDatabase, ...extendedVocabulary};
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        function sendMessage() {
+            const input = document.getElementById('userInput');
+            const message = input.value.trim().toLowerCase();
+            
+            if (!message) return;
+
+            // Add user message
+            addMessage(input.value, 'user');
+            input.value = '';
+
+            // Show typing indicator
+            showTypingIndicator();
+
+            // Simulate thinking time and respond
+            setTimeout(() => {
+                hideTypingIndicator();
+                respondToMessage(message);
+            }, 1500);
+        }
+
+        function addMessage(text, sender) {
+            const chatMessages = document.getElementById('chatMessages');
+            const messageDiv = document.createElement('div');
+            
+            if (sender === 'user') {
+                messageDiv.innerHTML = `
+                    <div class="flex items-start space-x-3 justify-end">
+                        <div class="chat-bubble-user text-white p-4 rounded-2xl rounded-tr-md max-w-md">
+                            <p>${text}</p>
+                        </div>
+                        <div class="w-8 h-8 bg-gradient-to-r from-blue-400 to-purple-400 rounded-full flex items-center justify-center flex-shrink-0">
+                            <span class="text-white text-sm">👤</span>
+                        </div>
+                    </div>
+                `;
+            } else {
+                messageDiv.innerHTML = `
+                    <div class="flex items-start space-x-3">
+                        <div class="w-8 h-8 bg-gradient-to-r from-pink-400 to-red-400 rounded-full flex items-center justify-center flex-shrink-0">
+                            <span class="text-white text-sm">🤖</span>
+                        </div>
+                        <div class="chat-bubble-bot text-white p-4 rounded-2xl rounded-tl-md max-w-md">
+                            ${text}
+                        </div>
+                    </div>
+                `;
+            }
+            
+            chatMessages.appendChild(messageDiv);
+            scrollToBottom();
+        }
+
+        function showTypingIndicator() {
+            const chatMessages = document.getElementById('chatMessages');
+            const typingDiv = document.createElement('div');
+            typingDiv.id = 'typingIndicator';
+            typingDiv.innerHTML = `
+                <div class="flex items-start space-x-3">
+                    <div class="w-8 h-8 bg-gradient-to-r from-pink-400 to-red-400 rounded-full flex items-center justify-center flex-shrink-0">
+                        <span class="text-white text-sm">🤖</span>
+                    </div>
+                    <div class="bg-gray-200 p-4 rounded-2xl rounded-tl-md">
+                        <div class="typing-indicator text-gray-600">
+                            <span>Thinking</span>
+                            <span class="animate-pulse">...</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            chatMessages.appendChild(typingDiv);
+            scrollToBottom();
+        }
+
+        function hideTypingIndicator() {
+            const typingIndicator = document.getElementById('typingIndicator');
+            if (typingIndicator) {
+                typingIndicator.remove();
+            }
+        }
+
+        // Common word patterns and endings
+        function analyzeSpanishWord(word) {
+            const patterns = {
+                // Words ending in -ción (like English -tion)
+                'ción': {
+                    pattern: /ción$/,
+                    englishEnding: '-tion',
+                    example: 'nación → nation, información → information'
+                },
+                // Words ending in -dad (like English -ty)
+                'dad': {
+                    pattern: /dad$/,
+                    englishEnding: '-ty',
+                    example: 'universidad → university, libertad → liberty'
+                },
+                // Words ending in -mente (like English -ly)
+                'mente': {
+                    pattern: /mente$/,
+                    englishEnding: '-ly',
+                    example: 'rápidamente → rapidly, naturalmente → naturally'
+                },
+                // Words ending in -ista (like English -ist)
+                'ista': {
+                    pattern: /ista$/,
+                    englishEnding: '-ist',
+                    example: 'artista → artist, turista → tourist'
+                }
+            };
+
+            for (let [suffix, info] of Object.entries(patterns)) {
+                if (info.pattern.test(word)) {
+                    return {
+                        suffix: suffix,
+                        englishPattern: info.englishEnding,
+                        example: info.example,
+                        likelyMeaning: `Likely related to English words ending in ${info.englishEnding}`
+                    };
+                }
+            }
+            return null;
+        }
+
+        // Function to normalize text by removing accents
+        function removeAccents(text) {
+            return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        }
+
+        // Function to calculate similarity between two strings
+        function calculateSimilarity(str1, str2) {
+            const longer = str1.length > str2.length ? str1 : str2;
+            const shorter = str1.length > str2.length ? str2 : str1;
+            
+            if (longer.length === 0) return 1.0;
+            
+            const editDistance = getEditDistance(longer, shorter);
+            return (longer.length - editDistance) / longer.length;
+        }
+        
+        // Calculate edit distance between two strings
+        function getEditDistance(str1, str2) {
+            const matrix = [];
+            
+            for (let i = 0; i <= str2.length; i++) {
+                matrix[i] = [i];
+            }
+            
+            for (let j = 0; j <= str1.length; j++) {
+                matrix[0][j] = j;
+            }
+            
+            for (let i = 1; i <= str2.length; i++) {
+                for (let j = 1; j <= str1.length; j++) {
+                    if (str2.charAt(i - 1) === str1.charAt(j - 1)) {
+                        matrix[i][j] = matrix[i - 1][j - 1];
+                    } else {
+                        matrix[i][j] = Math.min(
+                            matrix[i - 1][j - 1] + 1,
+                            matrix[i][j - 1] + 1,
+                            matrix[i - 1][j] + 1
+                        );
+                    }
+                }
+            }
+            
+            return matrix[str2.length][str1.length];
+        }
+
+        // Function to find gender variations of adjectives
+        function findGenderVariations(inputWord) {
+            const matches = [];
+            
+            // Check all database entries for gender variations
+            for (let [dbWord, data] of Object.entries(fullDatabase)) {
+                const normalizedDbWord = removeAccents(dbWord);
+                
+                // Skip if it doesn't contain /o/a pattern (not a gendered adjective)
+                if (!dbWord.includes('/')) continue;
+                
+                // Extract the base word and variations
+                const parts = dbWord.split('/');
+                if (parts.length !== 2) continue;
+                
+                const baseWord = parts[0];
+                const alternateEnding = parts[1];
+                
+                // Create both gender forms
+                const masculineForm = baseWord;
+                const feminineForm = baseWord.slice(0, -1) + alternateEnding;
+                
+                // Normalize both forms
+                const normalizedMasculine = removeAccents(masculineForm);
+                const normalizedFeminine = removeAccents(feminineForm);
+                
+                // Check if input matches either form
+                if (normalizedMasculine === inputWord || normalizedFeminine === inputWord) {
+                    matches.push({ word: dbWord, data: data });
+                }
+            }
+            
+            return matches;
+        }
+
+        // Function to find word in database with smart matching
+        function findWordInDatabase(inputWord) {
+            const normalizedInput = removeAccents(inputWord);
+            
+            // First try exact match
+            if (fullDatabase[inputWord]) {
+                return { word: inputWord, data: fullDatabase[inputWord], matchType: 'exact' };
+            }
+            
+            // Then try normalized match
+            for (let [dbWord, data] of Object.entries(fullDatabase)) {
+                if (removeAccents(dbWord) === normalizedInput) {
+                    return { word: dbWord, data: data, matchType: 'normalized' };
+                }
+            }
+            
+            // Try gender form matching for adjectives ending in /o/a
+            const genderMatches = findGenderVariations(normalizedInput);
+            if (genderMatches.length > 0) {
+                return { word: genderMatches[0].word, data: genderMatches[0].data, matchType: 'gender_form' };
+            }
+            
+            // Try flexible question matching - handle questions with or without initial ¿
+            const flexibleInput = inputWord.startsWith('¿') ? inputWord : '¿' + inputWord;
+            const flexibleInputNoStart = inputWord.startsWith('¿') ? inputWord.substring(1) : inputWord;
+            
+            // Check if adding ¿ matches anything
+            if (fullDatabase[flexibleInput]) {
+                return { word: flexibleInput, data: fullDatabase[flexibleInput], matchType: 'question' };
+            }
+            
+            // Check if removing ¿ matches anything
+            if (fullDatabase[flexibleInputNoStart]) {
+                return { word: flexibleInputNoStart, data: fullDatabase[flexibleInputNoStart], matchType: 'question' };
+            }
+            
+            // Try normalized versions of flexible matching
+            for (let [dbWord, data] of Object.entries(fullDatabase)) {
+                const normalizedDbWord = removeAccents(dbWord);
+                const normalizedFlexible = removeAccents(flexibleInput);
+                const normalizedFlexibleNoStart = removeAccents(flexibleInputNoStart);
+                
+                if (normalizedDbWord === normalizedFlexible || normalizedDbWord === normalizedFlexibleNoStart) {
+                    return { word: dbWord, data: data, matchType: 'question_normalized' };
+                }
+            }
+            
+            // Try matching without articles (el, la, los, las)
+            const articlesPattern = /^(el|la|los|las)\s+/;
+            const inputWithoutArticles = inputWord.replace(articlesPattern, '');
+            const normalizedInputWithoutArticles = removeAccents(inputWithoutArticles);
+            
+            for (let [dbWord, data] of Object.entries(fullDatabase)) {
+                const dbWordWithoutArticles = dbWord.replace(articlesPattern, '');
+                const normalizedDbWordWithoutArticles = removeAccents(dbWordWithoutArticles);
+                
+                if (normalizedDbWordWithoutArticles === normalizedInputWithoutArticles) {
+                    return { word: dbWord, data: data, matchType: 'without_articles' };
+                }
+            }
+            
+            // Try partial matching - check if input is contained in any database word
+            const matches = [];
+            for (let [dbWord, data] of Object.entries(fullDatabase)) {
+                const normalizedDbWord = removeAccents(dbWord);
+                const dbWordWithoutArticles = removeAccents(dbWord.replace(articlesPattern, ''));
+                
+                // Check if input is contained in the database word
+                if (normalizedDbWord.includes(normalizedInput) || dbWordWithoutArticles.includes(normalizedInput)) {
+                    const similarity = Math.max(
+                        calculateSimilarity(normalizedInput, normalizedDbWord),
+                        calculateSimilarity(normalizedInput, dbWordWithoutArticles)
+                    );
+                    matches.push({ word: dbWord, data: data, similarity: similarity, matchType: 'partial' });
+                }
+                
+                // Also check if database word is contained in input (for longer user inputs)
+                if (normalizedInput.includes(normalizedDbWord) || normalizedInput.includes(dbWordWithoutArticles)) {
+                    const similarity = Math.max(
+                        calculateSimilarity(normalizedInput, normalizedDbWord),
+                        calculateSimilarity(normalizedInput, dbWordWithoutArticles)
+                    );
+                    matches.push({ word: dbWord, data: data, similarity: similarity, matchType: 'contains' });
+                }
+            }
+            
+            // If we found partial matches, return the best one
+            if (matches.length > 0) {
+                matches.sort((a, b) => b.similarity - a.similarity);
+                return matches[0];
+            }
+            
+            // Try fuzzy matching for close spellings
+            const fuzzyMatches = [];
+            for (let [dbWord, data] of Object.entries(fullDatabase)) {
+                const normalizedDbWord = removeAccents(dbWord);
+                const dbWordWithoutArticles = removeAccents(dbWord.replace(articlesPattern, ''));
+                
+                const similarity1 = calculateSimilarity(normalizedInput, normalizedDbWord);
+                const similarity2 = calculateSimilarity(normalizedInput, dbWordWithoutArticles);
+                const maxSimilarity = Math.max(similarity1, similarity2);
+                
+                // Only consider matches with at least 60% similarity
+                if (maxSimilarity >= 0.6) {
+                    fuzzyMatches.push({ word: dbWord, data: data, similarity: maxSimilarity, matchType: 'fuzzy' });
+                }
+            }
+            
+            if (fuzzyMatches.length > 0) {
+                fuzzyMatches.sort((a, b) => b.similarity - a.similarity);
+                return fuzzyMatches[0];
+            }
+            
+            return null;
+        }
+
+        function respondToMessage(message) {
+            const word = message.toLowerCase().trim();
+            const foundWord = findWordInDatabase(word);
+            
+            if (foundWord) {
+                const data = foundWord.data;
+                const displayWord = foundWord.word;
+                const matchType = foundWord.matchType;
+                
+                // Create match type message
+                let matchMessage = '';
+                switch (matchType) {
+                    case 'without_articles':
+                        matchMessage = `<p class="text-xs bg-blue-500 bg-opacity-30 p-2 rounded-lg mb-2">💡 Found: <strong>${displayWord}</strong> (I recognized "${word}" without the article!)</p>`;
+                        break;
+                    case 'partial':
+                        matchMessage = `<p class="text-xs bg-green-500 bg-opacity-30 p-2 rounded-lg mb-2">🎯 Found: <strong>${displayWord}</strong> (I found this phrase containing "${word}"!)</p>`;
+                        break;
+                    case 'contains':
+                        matchMessage = `<p class="text-xs bg-purple-500 bg-opacity-30 p-2 rounded-lg mb-2">🔍 Found: <strong>${displayWord}</strong> (I found the best match for your phrase!)</p>`;
+                        break;
+                    case 'fuzzy':
+                        matchMessage = `<p class="text-xs bg-yellow-500 bg-opacity-30 p-2 rounded-lg mb-2">✨ Found: <strong>${displayWord}</strong> (Close match - did you mean this?)</p>`;
+                        break;
+                    case 'normalized':
+                        matchMessage = `<p class="text-xs bg-gray-500 bg-opacity-30 p-2 rounded-lg mb-2">📝 Found: <strong>${displayWord}</strong> (Matched without accents)</p>`;
+                        break;
+                    case 'gender_form':
+                        const genderType = word.endsWith('a') ? 'feminine' : word.endsWith('o') ? 'masculine' : 'gender';
+                        matchMessage = `<p class="text-xs bg-pink-500 bg-opacity-30 p-2 rounded-lg mb-2">♀️♂️ Found: <strong>${displayWord}</strong> (I recognized "${word}" as the ${genderType} form!)</p>`;
+                        break;
+                }
+                
+                // Create quiz with shuffled options
+                const quizId = 'quiz_' + Date.now();
+                
+                // Shuffle the quiz options and track the new correct answer position
+                const correctAnswerText = data.quizOptions[data.correctAnswer];
+                const shuffledOptions = [...data.quizOptions].sort(() => Math.random() - 0.5);
+                const newCorrectIndex = shuffledOptions.indexOf(correctAnswerText);
+                
+                const quizResponse = `
+                    <div class="space-y-3">
+                        <p class="font-bold text-lg">📚 ${displayWord.charAt(0).toUpperCase() + displayWord.slice(1)}</p>
+                        ${matchMessage}
+                        
+                        <div class="bg-white bg-opacity-20 p-4 rounded-lg">
+                            <p class="font-semibold text-sm mb-3">🎯 Guess the meaning:</p>
+                            <div class="space-y-2" id="${quizId}">
+                                ${shuffledOptions.map((option, index) => `
+                                    <button onclick="checkAnswer('${quizId}', ${index}, ${newCorrectIndex}, '${displayWord}')" 
+                                            class="quiz-option w-full text-left p-3 bg-white bg-opacity-30 rounded-lg hover:bg-opacity-50 transition-all text-sm">
+                                        ${String.fromCharCode(65 + index)}. ${option}
+                                    </button>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                addMessage(quizResponse, 'bot');
+            } else {
+                // Analyze word patterns for unknown words
+                const analysis = analyzeSpanishWord(word);
+                
+                if (analysis) {
+                    const response = `
+                        <div class="space-y-3">
+                            <p class="font-bold text-lg">🔍 ${word.charAt(0).toUpperCase() + word.slice(1)}</p>
+                            
+                            <p class="text-sm">I don't have specific details for this word, but I can help with pattern analysis!</p>
+                            
+                            <div class="bg-white bg-opacity-20 p-3 rounded-lg">
+                                <p class="font-semibold text-sm mb-1">📋 Word Pattern Analysis:</p>
+                                <p class="text-sm">This word ends in <strong>-${analysis.suffix}</strong>, which typically corresponds to <strong>${analysis.englishPattern}</strong> in English.</p>
+                                <p class="text-sm mt-2"><strong>Examples:</strong> ${analysis.example}</p>
+                                <p class="text-sm mt-2">${analysis.likelyMeaning}</p>
+                            </div>
+                            
+                            <div class="bg-white bg-opacity-20 p-2 rounded-lg">
+                                <p class="text-xs">💡 <strong>Learning Tip:</strong> Many Spanish and English words share Latin roots, especially academic and formal vocabulary!</p>
+                            </div>
+                        </div>
+                    `;
+                    addMessage(response, 'bot');
+                } else {
+                    // General analysis for any word
+                    const response = `
+                        <div class="space-y-3">
+                            <p class="font-bold text-lg">🔍 ${word.charAt(0).toUpperCase() + word.slice(1)}</p>
+                            
+                            <p class="text-sm">I don't have specific information about this word yet, but here's what I can tell you:</p>
+                            
+                            <div class="bg-white bg-opacity-20 p-3 rounded-lg space-y-2">
+                                <p class="font-semibold text-sm">🎯 General Analysis:</p>
+                                <p class="text-sm">• <strong>Length:</strong> ${word.length} letters</p>
+                                <p class="text-sm">• <strong>Likely gender:</strong> ${word.endsWith('a') ? 'Feminine (ends in -a)' : word.endsWith('o') ? 'Masculine (ends in -o)' : 'Could be either (check with articles el/la)'}</p>
+                                <p class="text-sm">• <strong>Pattern:</strong> ${word.includes('qu') ? 'Contains "qu" (pronounced like "k")' : word.includes('ñ') ? 'Contains "ñ" (unique Spanish sound)' : word.includes('rr') ? 'Contains "rr" (rolled R sound)' : 'Standard Spanish spelling patterns'}</p>
+                            </div>
+                            
+                            <div class="bg-white bg-opacity-20 p-2 rounded-lg">
+                                <p class="text-xs">💡 <strong>Tip:</strong> Try looking up this word in a Spanish dictionary, or ask a Spanish speaker! I'm always learning new vocabulary.</p>
+                            </div>
+                            
+                            <p class="text-sm">Want to try a word I know well? Try: <strong>acampar, pescar, agente de viajes, equipaje</strong></p>
+                        </div>
+                    `;
+                    addMessage(response, 'bot');
+                }
+            }
+        }
+
+        function scrollToBottom() {
+            const chatContainer = document.getElementById('chatContainer');
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function checkAnswer(quizId, selectedIndex, correctIndex, word) {
+            const quizContainer = document.getElementById(quizId);
+            const buttons = quizContainer.querySelectorAll('.quiz-option');
+            
+            // Disable all buttons
+            buttons.forEach(button => button.disabled = true);
+            
+            // Show correct/incorrect styling
+            buttons.forEach((button, index) => {
+                if (index === correctIndex) {
+                    button.classList.add('bg-green-500', 'bg-opacity-70');
+                    button.classList.remove('bg-white', 'bg-opacity-30');
+                } else if (index === selectedIndex && index !== correctIndex) {
+                    button.classList.add('bg-red-500', 'bg-opacity-70');
+                    button.classList.remove('bg-white', 'bg-opacity-30');
+                } else {
+                    button.classList.add('opacity-50');
+                }
+            });
+            
+            // Show result message
+            setTimeout(() => {
+                const isCorrect = selectedIndex === correctIndex;
+                const resultMessage = isCorrect ? 
+                    "🎉 Correct! Great job!" : 
+                    "❌ Not quite right, but good try!";
+                
+                const resultDiv = document.createElement('div');
+                resultDiv.className = 'mt-3 p-2 rounded-lg text-sm font-medium ' + 
+                    (isCorrect ? 'bg-green-500 bg-opacity-30' : 'bg-red-500 bg-opacity-30');
+                resultDiv.textContent = resultMessage;
+                quizContainer.appendChild(resultDiv);
+                
+                // Show detailed explanation after a short delay
+                setTimeout(() => {
+                    showDetailedExplanation(word);
+                }, 1500);
+            }, 500);
+        }
+
+        function showDetailedExplanation(word) {
+            const data = fullDatabase[word];
+            const response = `
+                <div class="space-y-4">
+                    <div class="border-t border-white border-opacity-30 pt-4">
+                        <p class="font-bold text-base mb-3">📖 Detailed Information:</p>
+                    </div>
+                    
+                    <div class="space-y-2 text-sm">
+                        <p><span class="font-semibold">Pronunciation:</span> ${data.pronunciation}</p>
+                        <p><span class="font-semibold">Word Type:</span> ${data.wordType}</p>
+                    </div>
+                    
+                    <div class="bg-white bg-opacity-20 p-3 rounded-lg">
+                        <p class="font-semibold text-sm mb-2">🧬 Etymology:</p>
+                        <div class="text-sm space-y-1">
+                            ${data.detailedEtymology || data.etymology}
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white bg-opacity-20 p-3 rounded-lg">
+                        <p class="font-semibold text-sm mb-2">🟩 Connection to English:</p>
+                        <div class="text-sm">
+                            ${data.detailedEnglishConnection || data.englishConnection}
+                        </div>
+                    </div>
+                    
+                    ${data.memoryTip ? `
+                        <div class="bg-white bg-opacity-20 p-3 rounded-lg">
+                            <p class="font-semibold text-sm mb-2">🧠 Memory Tip:</p>
+                            <p class="text-sm">${data.memoryTip}</p>
+                        </div>
+                    ` : ''}
+                    
+                    <div>
+                        <p class="font-semibold text-sm mb-2">📖 Examples:</p>
+                        <div class="text-sm space-y-1">
+                            ${data.examples.map(ex => `<p>• ${ex}</p>`).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+            addMessage(response, 'bot');
+        }
+
+        // Add some sample words on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            // Update word count display
+            document.getElementById('wordCount').textContent = Object.keys(fullDatabase).length;
+            
+            setTimeout(() => {
+                const sampleWords = ["acampar", "escriban", "levanten la mano", "¿puedes ayudarme?"];
+                const response = `
+                    <p class="font-medium">Try some Spanish vocabulary:</p>
+                    <div class="flex flex-wrap gap-2 mt-2">
+                        ${sampleWords.map(word => 
+                            `<button onclick="document.getElementById('userInput').value='${word}'; sendMessage();" 
+                             class="bg-white bg-opacity-30 px-3 py-1 rounded-full text-sm hover:bg-opacity-50 transition-all">
+                                ${word}
+                            </button>`
+                        ).join('')}
+                    </div>
+                `;
+                addMessage(response, 'bot');
+            }, 1000);
+        });
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'978d8a3d258905bd',t:'MTc1NjgyMTY5My4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
